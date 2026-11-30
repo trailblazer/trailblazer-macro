@@ -10,11 +10,9 @@ module Trailblazer
       end
 
       module Guard
-        class Context < Struct.new(:name)
-          include Macro::Policy::Context # TODO: make that unnecessary.
-
+        class Context < Struct.new(:name, :provider)
           def evaluate(lib_ctx, flow_options, decision, **)
-            return lib_ctx, flow_options, [!!decision, "this should be a reference to the guard"]
+            return lib_ctx, flow_options, [!!decision, provider]
           end
         end
 
@@ -23,17 +21,23 @@ module Trailblazer
           def build_node(exec_context:, name:, provider:, **) # called via Normalizer.evaluate_macro
             guard = Trailblazer::Activity::Step.build(provider, binary: false, exec_context: exec_context)
 
-            policy_context = Context.new(name)
+            name = :"policy.guard.#{name}" # used as node ID and in the ctx for the "result".
+            policy_context = Context.new(name, provider)
 
-            node_for_policy = Macro::Policy.build_node(
+            node = Circuit.Builder(
               [:invoke_guard, node: guard],
               [:evaluate, :evaluate, Circuit::Task::Adapter::LibInterface::InstanceMethod],
+            )
+
+            policy_node = Macro::Policy.build_node(
+              node,
               policy_context: policy_context,
+              name_for_result_in_ctx: name
             )
 
             {
-              id: "policy.guard.#{name}",
-              node_for_call_task: node_for_policy,
+              id: name,
+              node_for_call_task: policy_node,
             }
           end
 

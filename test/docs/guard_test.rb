@@ -5,8 +5,7 @@ require "test_helper"
 class DocsGuardProcTest < Minitest::Spec
   #:proc
   class Create < Trailblazer::Operation
-    step Policy::Guard(->(ctx, pass:, **) { pass }), id: :policy
-    # raise "id funzt nicht"
+    step Policy::Guard(->(ctx, pass:, **) { pass })#, id: :policy
     #:pipeonly
     step :process
 
@@ -17,21 +16,31 @@ class DocsGuardProcTest < Minitest::Spec
   end
   #:proc end
 
+# pp Create.config.circuit.nodes[:"policy.guard.default"]
+
   it { assert_nil Create.(pass: false)[:x] }
 
   it { assert_equal Create.(pass: true)[:x], true }
 
   #- result object, guard
-  it { assert_equal Create.(pass: true)[:"result.policy.default"].success?, true }
-  it { assert_equal Create.(pass: false)[:"result.policy.default"].success?, false }
+  # it { assert_equal Create.(pass: true)[:"policy.guard.default"].success?, true }
+  it { assert_equal Create.(pass: false)[:"policy.guard.default"].success?, false }
+
+  describe "result object in ctx" do
+    let(:result) { Create.(pass: true) }
+
+    it { assert_equal result[:"policy.guard.default"].success?, true }
+    it { assert_equal result[:"policy.guard.default"].policy.source_location, [__FILE__, 8] }
+    it { assert_equal result[:"policy.guard.default"].context, Trailblazer::Macro::Policy::Guard::Context.new(name: :"policy.guard.default", provider: result[:"policy.guard.default"].policy) }
+  end
 
   #---
   #- Guard inheritance
   class New < Create
-    step Policy::Guard( ->(options, current_user:, **) { current_user } ), replace: :policy
+    step Policy::Guard(->(options, current_user:, **) { current_user } ), replace: :"policy.guard.default"
   end
 
-  it { assert_equal Trailblazer::Developer.railway(New), %{[>policy.default.eval,>process]} }
+  it { assert_equal Trailblazer::Core.railway(New), %([:"policy.guard.default", :process]) }
 end
 
 #---
@@ -47,7 +56,7 @@ class DocsGuardTest < Minitest::Spec
 
   #:callable-op
   class Create < Trailblazer::Operation
-    step Policy::Guard( MyGuard.new )
+    step Policy::Guard(MyGuard.new)
     #:pipe-only
     step :process
 
@@ -106,18 +115,18 @@ end
 class DocsGuardNamedTest < Minitest::Spec
   #:name
   class Create < Trailblazer::Operation
-    step Policy::Guard(->(options, current_user:, **) { current_user }, name: :user)
+    step Policy::Guard(->(options, current_user:, **) { current_user }, name: :"user")
     # ...
   end
   #:name end
 
-  it { assert_equal Create.(:current_user => nil   )[:"result.policy.user"].success?, false }
-  it { assert_equal Create.(:current_user => Module)[:"result.policy.user"].success?, true }
+  it { assert_equal Create.(:current_user => nil   )[:"policy.guard.user"].success?, false }
+  it { assert_equal Create.(:current_user => Module)[:"policy.guard.user"].success?, true }
 
   it {
   #:name-result
   result = Create.(:current_user => true)
-  result[:"result.policy.user"].success? #=> true
+  result[:"policy.guard.user"].success? #=> true
   #:name-result end
   }
 end
@@ -127,7 +136,7 @@ end
 class DocsGuardInjectionTest < Minitest::Spec
   #:di-op
   class Create < Trailblazer::Operation
-    step Policy::Guard( ->(options, current_user:, **) { current_user == Module } )
+    step Policy::Guard(->(options, current_user:, **) { current_user == Module } )
   end
   #:di-op end
 
@@ -153,7 +162,7 @@ end
 # missing current_user throws exception
 class DocsGuardMissingKeywordTest < Minitest::Spec
   class Create < Trailblazer::Operation
-    step Policy::Guard( ->(options, current_user:, **) { current_user == Module } )
+    step Policy::Guard(->(options, current_user:, **) { current_user == Module } )
   end
 
   it { assert_raises(ArgumentError) { Create.() } }
@@ -166,15 +175,15 @@ class DocsGuardPositionTest < Minitest::Spec
   #:before
   class Create < Trailblazer::Operation
     step :model!
-    step Policy::Guard( :authorize! ),
+    step Policy::Guard(:authorize! ),
       before: :model!
   end
   #:before end
 
-  it { assert_equal Trailblazer::Developer.railway(Create), %{[>policy.default.eval,>model!]} }
+  it { assert_equal Trailblazer::Core.railway(Create), %([:"policy.guard.default", :model!]) }
   it do
     #:before-pipe
-      Trailblazer::Developer.railway(Create, style: :rows) #=>
+      Trailblazer::Core.railway(Create)#, %([:"policy.guard.default", :process]) #=>
        # 0 ========================>operation.new
        # 1 ==================>policy.default.eval
        # 2 ===============================>model!

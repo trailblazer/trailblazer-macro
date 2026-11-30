@@ -1,12 +1,12 @@
 module Trailblazer
   module Macro
     module Policy
-      def self.build_node(*rows, policy_context:)
+      def self.build_node(decider_node, policy_context:, name_for_result_in_ctx:)
         rows = [
-          *rows,
-          [:expose_policy, :expose_policy, Circuit::Task::Adapter::LibInterface::InstanceMethod],
-          [:build_result, :build_result, Circuit::Task::Adapter::LibInterface::InstanceMethod,
-            connections: {true => [nil, Activity::Right], false => [nil, Activity::Left]}
+          [:invoke_policy, node: decider_node], # this is the actual implementation, Pundit, Guard, etc.
+          [:build_result, Runtime.method(:build_result), Circuit::Task::Adapter::LibInterface,
+            connections: {true => [nil, Activity::Right], false => [nil, Activity::Left]},
+            merge_to_lib_ctx: {name_for_result_in_ctx: name_for_result_in_ctx}
           ]
         ]
 
@@ -20,18 +20,19 @@ module Trailblazer
         )
       end
 
-      module Context # DISCUSS: there are other ways to share this behavior with Pundit and Guard.
-        def expose_policy(lib_ctx, flow_options, (decision, policy), target_ctx:, ctx_name_for_policy: :"policy.#{name}", **) # DISCUSS: do we want the defaulting here, or Inject()?
-          target_ctx[ctx_name_for_policy] = policy
+      module Runtime # DISCUSS: there are other ways to share this behavior with Pundit and Guard.
+        module_function
 
-          return lib_ctx.merge(target_ctx: target_ctx), flow_options, [decision, policy]
-        end
-
-        def build_result(lib_ctx, flow_options, (decision, policy), target_ctx:, **)
-          target_ctx[:"result.policy.#{name}"] = Operation::Result.new(decision, {policy: policy}, nil)
+        def build_result(lib_ctx, flow_options, (decision, policy), target_ctx:, exec_context:, name_for_result_in_ctx:, **)
+          target_ctx[name_for_result_in_ctx] = Result.new(policy, exec_context, decision)
 
           return lib_ctx.merge(target_ctx: target_ctx), flow_options, decision
         end
+      end
+
+      class Result < Struct.new(:policy, :context, :decision)
+        def success? = decision
+        def failure? = !! success?
       end
     end # Policy
   end
