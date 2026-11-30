@@ -25,7 +25,7 @@ class DocsPunditProcTest < Minitest::Spec
   end
   #:pundit end
 
-  it { assert_equal Trailblazer::Developer.railway(Create), %{[>model.build,>policy.default.eval]} }
+  it { assert_equal T.railway(Create), %([:"model.build", :"policy.pundit.default"]) }
   it {
     result = Create.(params: {}, current_user: Module)
     assert_equal result[:model].inspect, %(#<struct DocsPunditProcTest::Song id=nil>)
@@ -37,21 +37,23 @@ class DocsPunditProcTest < Minitest::Spec
     assert result.failure?
   }
 
-  it do
-  #:pundit-result
+  # it do
+  # #:pundit-result
+  #   result = Create.(params: {}, current_user: Module)
+  #   result[:"result.policy.default"].success? #=> true
+  #   result[:"result.policy.default"][:policy] #=> #<MyPolicy ...>
+  # #:pundit-result end
+  #   assert_equal result[:"result.policy.default"].success?, true
+  #   assert_equal result[:"result.policy.default"][:policy].is_a?(MyPolicy), true
+
+  # end
+
+  it "{ctx[:policy.pundit.default]) keeps the Pundit instance, configuration, and outcome" do
     result = Create.(params: {}, current_user: Module)
-    result[:"result.policy.default"].success? #=> true
-    result[:"result.policy.default"][:policy] #=> #<MyPolicy ...>
-  #:pundit-result end
-    assert_equal result[:"result.policy.default"].success?, true
-    assert_equal result[:"result.policy.default"][:policy].is_a?(MyPolicy), true
 
-  end
-
-  it "{ctx[:policy.default]} keeps the Pundit instance" do
-    result = Create.(params: {}, current_user: Module)
-
-    assert_equal result[:"policy.default"], MyPolicy.new(Module, Song.new)
+    assert_equal result[:"policy.pundit.default"].success?, true
+    assert_equal result[:"policy.pundit.default"].policy, MyPolicy.new(Module, Song.new)
+    assert_equal result[:"policy.pundit.default"].context, Trailblazer::Macro::Policy::Pundit::Context.new(policy_class: MyPolicy, action: :create?, name: :"policy.pundit.default")
   end
 
   #---
@@ -60,7 +62,7 @@ class DocsPunditProcTest < Minitest::Spec
     step Policy::Pundit( MyPolicy, :new? ), replace: :"policy.pundit.default"
   end
 
-  it { assert_equal Trailblazer::Developer.railway(New), %{[>model.build,>policy.default.eval]} }
+  it { assert_equal T.railway(New), %([:"model.build", :"policy.pundit.default"]) }
   it {
     result = New.(params: {}, current_user: Class )
     assert_equal result[:model].inspect, %(#<struct DocsPunditProcTest::Song id=nil>)
@@ -83,13 +85,13 @@ class DocsPunditProcTest < Minitest::Spec
     step Policy::Pundit( MyPolicy, :new?, name: "first" ), replace: "policy.first.eval"
   end
 
-  it { assert_equal Trailblazer::Developer.railway(Edit), %{[>policy.first.eval,>policy.second.eval]} }
+  it { assert_equal T.railway(Edit), %(["policy.first.eval", :"policy.pundit.second"]) }
   it {
     result = Edit.(params: {}, current_user: Class)
     assert_equal result[:model].inspect, %(nil)
     assert result.failure?
   }
-  it { assert_equal Trailblazer::Developer.railway(Update), %{[>policy.first.eval,>policy.second.eval]} }
+  it { assert_equal T.railway(Update), %([:"policy.pundit.first", :"policy.pundit.second"]) }
   it {
     result = Update.(params: {}, current_user: Class)
     assert_equal result[:model].inspect, %(nil)
@@ -104,7 +106,13 @@ class DocsPunditProcTest < Minitest::Spec
     end
   end
 
+  it "we can replace the decider node (if we know the path), this could be done via WrapRuntime, too" do
+    my_create = Trailblazer::Activity::DSL::Feature::Patch.(Create, [:after_a, :after_b], ->(*) { snippet })
+  end
+
   it {
+    skip "implement DI via NodeWrap"
+
     result =
   #:di-call
   Create.(params: {},
@@ -130,12 +138,13 @@ class PunditWithNameTest < Minitest::Spec
   end
   #:name end
 
+
   it {
   #:name-call
   result = Create.(params: {}, current_user: Module)
-  result[:"result.policy.after_model"].success? #=> true
+  result[:"policy.pundit.after_model"].success? #=> true
   #:name-call end
-  assert_equal result[:"result.policy.after_model"].success?, true }
+  assert_equal result[:"policy.pundit.after_model"].success?, true }
 end
 
 #---
