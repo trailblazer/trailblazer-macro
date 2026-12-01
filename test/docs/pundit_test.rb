@@ -20,7 +20,7 @@ class DocsPunditProcTest < Minitest::Spec
   #:pundit
   class Create < Trailblazer::Operation
     step Model( Song, :new )
-    step Policy::Pundit( MyPolicy, :create? )
+    step Policy::Pundit(MyPolicy, :create?)
     # ...
   end
   #:pundit end
@@ -106,8 +106,35 @@ class DocsPunditProcTest < Minitest::Spec
     end
   end
 
-  it "we can replace the decider node (if we know the path), this could be done via WrapRuntime, too" do
-    my_create = Trailblazer::Activity::DSL::Feature::Patch.(Create, [:after_a, :after_b], ->(*) { snippet })
+  it "we can replace the decider node (if we know the path)
+this could be done via WrapRuntime, too" do
+    my_top_node = Trailblazer::Circuit::Node[Create, Trailblazer::Circuit::Processor]
+
+    # pp Trailblazer::Circuit::Node::Introspect.find_path(my_top_node, [:policy, :"task_wrap.call_task", :invoke_policy, :build_pundit])
+    # TODO: nest Topologys and replace a nested Pundit policy.
+    my_mock_policy = ->(*) { false }
+
+    my_mock_pundit_build_policy_step = ->(lib_ctx, flow_options, _, **) do
+      return lib_ctx, flow_options, AnotherPolicy.new
+    end
+
+    my_create_node = Trailblazer::Circuit::Node::Patch.(
+      my_top_node,
+      # [[:policy, :"task_wrap.call_task"], :invoke_policy],
+      [:policy, :"task_wrap.call_task", :invoke_policy],
+
+      adds: [[:build_pundit, Trailblazer::Circuit::Node[my_mock_pundit_build_policy_step, Trailblazer::Circuit::Task::Adapter::LibInterface], :replace, :build_pundit]],
+
+      processor_for_adds: Trailblazer::Activity::DSL::Feature::Patch::Deep # DISCUSS: only needed when we need to create Topologys.
+    )
+
+    # Create isn't changed
+    lib_ctx, _ = assert_run Create, terminus: :failure, seq: []
+    assert_equal lib_ctx[:target_ctx][:"policy.result"].policy, MyPolicy.new(nil, Song.new)
+
+    lib_ctx, _ = assert_run my_create_node.task, terminus: :success, seq: []
+    assert_equal lib_ctx[:target_ctx][:"policy.result"].policy, AnotherPolicy.new(nil, nil)
+
   end
 
   it {
