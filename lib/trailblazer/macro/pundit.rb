@@ -4,12 +4,7 @@ module Trailblazer
       module Constants
         module Policy
           def self.Pundit(policy_class, action, **options)
-            id_for_node, node_for_policy = Pundit.build(policy_class, action, **options)
-
-            {
-              id: id_for_node,
-              node_for_call_task: node_for_policy,
-            }
+            Pundit.build(policy_class, action, **options)
           end
         end
       end

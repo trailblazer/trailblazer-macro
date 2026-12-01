@@ -21,12 +21,12 @@ class PolicyTest < Minitest::Spec
         end
       end
 
-      def self.build(action, **options)
+      def self.build_for(action, **options)
         context = Context.new(action)
         # the node could also be an entire Circuit.
         node = Trailblazer::Circuit::Node[:decide, Trailblazer::Circuit::Task::Adapter::LibInterface::InstanceMethod]
 
-        return Trailblazer::Macro::Policy.build(node, policy_context: context, name: :my_policy)
+        return Trailblazer::Macro::Policy.build_for(node, policy_context: context, name: :my_policy)
       end
     end
 
@@ -36,9 +36,9 @@ class PolicyTest < Minitest::Spec
 
     user_class = Struct.new(:role)
 
-    pp MyPolicy.build(:create)
+    pp MyPolicy.build_for(:create)
 
-    id_for_node, my_policy_node = MyPolicy.build(:create)
+    id_for_node, my_policy_node = MyPolicy.build_for(:create)
     assert_equal id_for_node, :"policy.my_policy"
 
     lib_ctx, _ = assert_run node: my_policy_node, target_ctx: {current_user: admin = user_class.new(:admin)}, terminus: Trailblazer::Activity::Right
@@ -57,7 +57,7 @@ class PolicyTest < Minitest::Spec
   let(:my_policy_provider) { ->(lib_ctx, flow_options, signal, **) { return lib_ctx, flow_options, [false, "provider"] } }
 
   it "Policy.build allows to override the {:ctx_key_for_result}, the :id is hardcoded" do
-    id_for_node, my_policy_node = Trailblazer::Macro::Policy.build(my_policy_provider, policy_context: {}, ctx_key_for_result: :my_policy_result)
+    id_for_node, my_policy_node = Trailblazer::Macro::Policy.build_for(my_policy_provider, policy_context: {}, ctx_key_for_result: :my_policy_result)
 
     assert_equal id_for_node, :policy # ID can be overridden via #step.
 
@@ -67,7 +67,7 @@ class PolicyTest < Minitest::Spec
   end
 
   it "Policy.build allows {:name}" do
-    id_for_node, my_policy_node = Trailblazer::Macro::Policy.build(my_policy_provider, policy_context: {}, name: :my)
+    id_for_node, my_policy_node = Trailblazer::Macro::Policy.build_for(my_policy_provider, policy_context: {}, name: :my)
 
     assert_equal id_for_node, :"policy.my"
 
@@ -77,7 +77,7 @@ class PolicyTest < Minitest::Spec
   end
 
   it "Policy.build defaults" do
-    id_for_node, my_policy_node = Trailblazer::Macro::Policy.build(my_policy_provider, policy_context: {})
+    id_for_node, my_policy_node = Trailblazer::Macro::Policy.build_for(my_policy_provider, policy_context: {})
 
     assert_equal id_for_node, :policy
 

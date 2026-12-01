@@ -3,7 +3,7 @@ module Trailblazer
     module Policy
       module_function
 
-      def build(decider_node, policy_context:, **options)
+      def build_for(decider_node, policy_context:, **options)
         id_for_node, ctx_key_for_result = ids_for(**options)
 
         rows = [
@@ -25,6 +25,15 @@ module Trailblazer
         )
 
         return id_for_node, node
+      end
+
+      def build(*args, **options)
+        id_for_node, node = build_for(*args, **options)
+
+        {
+          id: id_for_node,
+          node_for_call_task: node
+        }
       end
 
       def ids_for(name: nil, separator: ".", **options)

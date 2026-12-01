@@ -28,16 +28,11 @@ module Trailblazer
               [:evaluate, :evaluate, Circuit::Task::Adapter::LibInterface::InstanceMethod],
             )
 
-            id_for_node, policy_node = Macro::Policy.build(
+            Macro::Policy.build(
               node,
               policy_context: policy_context,
               **options
             )
-
-            {
-              id: id_for_node,
-              node_for_call_task: policy_node,
-            }
           end
 
         end
