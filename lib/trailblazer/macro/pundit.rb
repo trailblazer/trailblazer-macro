@@ -15,7 +15,7 @@ module Trailblazer
 
           pundit_node = Circuit.Builder(
             # Activity::Step.build(:build_policy, id: :build_policy, binary: false),
-            [:build_policy, :build_policy, Circuit::Task::Adapter::StepInterface::InstanceMethod], # this is basically a Step.build(, binary: false).
+            [:build_pundit, :build_pundit, Circuit::Task::Adapter::StepInterface::InstanceMethod], # this is basically a Step.build(, binary: false).
             [:evaluate, :evaluate, Circuit::Task::Adapter::LibInterface::InstanceMethod],
           )
 
@@ -29,7 +29,7 @@ module Trailblazer
         # Pundit::Decision is invoked at runtime when iterating the pipe.
         class Context < Struct.new(:policy_class, :action)
           # Instantiate the actual policy object, and call it.
-          def build_policy(ctx, current_user: nil, model: nil, **)
+          def build_pundit(ctx, current_user: nil, model: nil, **)
             _value = policy_class.new(current_user, model) # this translates to Pundit interface.
           end
 
