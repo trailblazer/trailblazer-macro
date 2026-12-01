@@ -40,11 +40,13 @@ class PolicyTest < Minitest::Spec
 
     lib_ctx, _ = assert_run node: MyPolicy.build(:create), target_ctx: {current_user: admin = user_class.new(:admin)}, terminus: Trailblazer::Activity::Right
     assert_equal lib_ctx[:target_ctx][:"policy.my_policy"].success?, true
+    assert_equal lib_ctx[:target_ctx][:"policy.my_policy"].failure?, false
     assert_equal lib_ctx[:target_ctx][:"policy.my_policy"].policy, MyPolicy.new(admin, :create)
     assert_equal lib_ctx[:target_ctx][:"policy.my_policy"].context.to_h, {action: :create}
 
     assert_run node: MyPolicy.build(:create), target_ctx: {current_user: user_class.new(:someone)}, terminus: Trailblazer::Activity::Left
     assert_equal lib_ctx[:target_ctx][:"policy.my_policy"].success?, true
+    assert_equal lib_ctx[:target_ctx][:"policy.my_policy"].failure?, false
     assert_equal lib_ctx[:target_ctx][:"policy.my_policy"].policy, MyPolicy.new(admin, :create)
     assert_equal lib_ctx[:target_ctx][:"policy.my_policy"].context.to_h, {action: :create}
   end

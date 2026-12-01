@@ -32,7 +32,7 @@ module Trailblazer
 
       class Result < Struct.new(:policy, :context, :decision)
         def success? = decision
-        def failure? = !! success?
+        def failure? = !success?
       end
     end # Policy
   end
