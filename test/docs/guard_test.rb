@@ -24,23 +24,23 @@ class DocsGuardProcTest < Minitest::Spec
 
   #- result object, guard
   # it { assert_equal Create.(pass: true)[:"policy.guard.default"].success?, true }
-  it { assert_equal Create.(pass: false)[:"policy.guard.default"].success?, false }
+  it { assert_equal Create.(pass: false)[:"policy.result"].success?, false }
 
   describe "result object in ctx" do
     let(:result) { Create.(pass: true) }
 
-    it { assert_equal result[:"policy.guard.default"].success?, true }
-    it { assert_equal result[:"policy.guard.default"].policy.source_location, [__FILE__, 8] }
-    it { assert_equal result[:"policy.guard.default"].context, Trailblazer::Macro::Policy::Guard::Context.new(name: :"policy.guard.default", provider: result[:"policy.guard.default"].policy) }
+    it { assert_equal result[:"policy.result"].success?, true }
+    it { assert_equal result[:"policy.result"].policy.source_location, [__FILE__, 8] }
+    it { assert_equal result[:"policy.result"].context, Trailblazer::Macro::Policy::Guard::Context.new( provider: result[:"policy.result"].policy) }
   end
 
   #---
   #- Guard inheritance
   class New < Create
-    step Policy::Guard(->(options, current_user:, **) { current_user } ), replace: :"policy.guard.default"
+    step Policy::Guard(->(options, current_user:, **) { current_user } ), replace: :policy
   end
 
-  it { assert_equal Trailblazer::Core.railway(New), %([:"policy.guard.default", :process]) }
+  it { assert_equal Trailblazer::Core.railway(New), %([:policy, :process]) }
 end
 
 #---
@@ -120,13 +120,13 @@ class DocsGuardNamedTest < Minitest::Spec
   end
   #:name end
 
-  it { assert_equal Create.(:current_user => nil   )[:"policy.guard.user"].success?, false }
-  it { assert_equal Create.(:current_user => Module)[:"policy.guard.user"].success?, true }
+  it { assert_equal Create.(:current_user => nil   )[:"policy.user.result"].success?, false }
+  it { assert_equal Create.(:current_user => Module)[:"policy.user.result"].success?, true }
 
   it {
   #:name-result
   result = Create.(:current_user => true)
-  result[:"policy.guard.user"].success? #=> true
+  result[:"policy.user.result"].success? #=> true
   #:name-result end
   }
 end
@@ -180,7 +180,7 @@ class DocsGuardPositionTest < Minitest::Spec
   end
   #:before end
 
-  it { assert_equal Trailblazer::Core.railway(Create), %([:"policy.guard.default", :model!]) }
+  it { assert_equal Trailblazer::Core.railway(Create), %([:policy, :model!]) }
   it do
     #:before-pipe
       Trailblazer::Core.railway(Create)#, %([:"policy.guard.default", :process]) #=>

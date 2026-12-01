@@ -25,7 +25,7 @@ class DocsPunditProcTest < Minitest::Spec
   end
   #:pundit end
 
-  it { assert_equal T.railway(Create), %([:"model.build", :"policy.pundit.default"]) }
+  it { assert_equal T.railway(Create), %([:"model.build", :policy]) }
   it {
     result = Create.(params: {}, current_user: Module)
     assert_equal result[:model].inspect, %(#<struct DocsPunditProcTest::Song id=nil>)
@@ -48,21 +48,21 @@ class DocsPunditProcTest < Minitest::Spec
 
   # end
 
-  it "{ctx[:policy.pundit.default]) keeps the Pundit instance, configuration, and outcome" do
+  it "{ctx[:policy.result]) keeps the Pundit instance, configuration, and outcome" do
     result = Create.(params: {}, current_user: Module)
 
-    assert_equal result[:"policy.pundit.default"].success?, true
-    assert_equal result[:"policy.pundit.default"].policy, MyPolicy.new(Module, Song.new)
-    assert_equal result[:"policy.pundit.default"].context, Trailblazer::Macro::Policy::Pundit::Context.new(policy_class: MyPolicy, action: :create?, name: :"policy.pundit.default")
+    assert_equal result[:"policy.result"].success?, true
+    assert_equal result[:"policy.result"].policy, MyPolicy.new(Module, Song.new)
+    assert_equal result[:"policy.result"].context, Trailblazer::Macro::Policy::Pundit::Context.new(policy_class: MyPolicy, action: :create?)
   end
 
   #---
   #- replace
   class New < Create
-    step Policy::Pundit( MyPolicy, :new? ), replace: :"policy.pundit.default"
+    step Policy::Pundit( MyPolicy, :new? ), replace: :policy
   end
 
-  it { assert_equal T.railway(New), %([:"model.build", :"policy.pundit.default"]) }
+  it { assert_equal T.railway(New), %([:"model.build", :policy]) }
   it {
     result = New.(params: {}, current_user: Class )
     assert_equal result[:model].inspect, %(#<struct DocsPunditProcTest::Song id=nil>)
@@ -85,13 +85,13 @@ class DocsPunditProcTest < Minitest::Spec
     step Policy::Pundit( MyPolicy, :new?, name: "first" ), replace: "policy.first.eval"
   end
 
-  it { assert_equal T.railway(Edit), %(["policy.first.eval", :"policy.pundit.second"]) }
+  it { assert_equal T.railway(Edit), %(["policy.first.eval", :"policy.second"]) }
   it {
     result = Edit.(params: {}, current_user: Class)
     assert_equal result[:model].inspect, %(nil)
     assert result.failure?
   }
-  it { assert_equal T.railway(Update), %([:"policy.pundit.first", :"policy.pundit.second"]) }
+  it { assert_equal T.railway(Update), %([:"policy.first", :"policy.second"]) }
   it {
     result = Update.(params: {}, current_user: Class)
     assert_equal result[:model].inspect, %(nil)
@@ -142,9 +142,9 @@ class PunditWithNameTest < Minitest::Spec
   it {
   #:name-call
   result = Create.(params: {}, current_user: Module)
-  result[:"policy.pundit.after_model"].success? #=> true
+  result[:"policy.after_model.result"].success? #=> true
   #:name-call end
-  assert_equal result[:"policy.pundit.after_model"].success?, true }
+  assert_equal result[:"policy.after_model.result"].success?, true }
 end
 
 #---

@@ -21,12 +21,12 @@ class PolicyTest < Minitest::Spec
         end
       end
 
-      def self.build(action)
+      def self.build(action, **options)
         context = Context.new(action)
         # the node could also be an entire Circuit.
         node = Trailblazer::Circuit::Node[:decide, Trailblazer::Circuit::Task::Adapter::LibInterface::InstanceMethod]
 
-        return Trailblazer::Macro::Policy.build_node(node, policy_context: context, name_for_result_in_ctx: :"policy.my_policy")
+        return Trailblazer::Macro::Policy.build(node, policy_context: context, name: :my_policy)
       end
     end
 
@@ -38,16 +38,51 @@ class PolicyTest < Minitest::Spec
 
     pp MyPolicy.build(:create)
 
-    lib_ctx, _ = assert_run node: MyPolicy.build(:create), target_ctx: {current_user: admin = user_class.new(:admin)}, terminus: Trailblazer::Activity::Right
-    assert_equal lib_ctx[:target_ctx][:"policy.my_policy"].success?, true
-    assert_equal lib_ctx[:target_ctx][:"policy.my_policy"].failure?, false
-    assert_equal lib_ctx[:target_ctx][:"policy.my_policy"].policy, MyPolicy.new(admin, :create)
-    assert_equal lib_ctx[:target_ctx][:"policy.my_policy"].context.to_h, {action: :create}
+    id_for_node, my_policy_node = MyPolicy.build(:create)
+    assert_equal id_for_node, :"policy.my_policy"
 
-    assert_run node: MyPolicy.build(:create), target_ctx: {current_user: user_class.new(:someone)}, terminus: Trailblazer::Activity::Left
-    assert_equal lib_ctx[:target_ctx][:"policy.my_policy"].success?, true
-    assert_equal lib_ctx[:target_ctx][:"policy.my_policy"].failure?, false
-    assert_equal lib_ctx[:target_ctx][:"policy.my_policy"].policy, MyPolicy.new(admin, :create)
-    assert_equal lib_ctx[:target_ctx][:"policy.my_policy"].context.to_h, {action: :create}
+    lib_ctx, _ = assert_run node: my_policy_node, target_ctx: {current_user: admin = user_class.new(:admin)}, terminus: Trailblazer::Activity::Right
+    assert_equal lib_ctx[:target_ctx][:"policy.my_policy.result"].success?, true
+    assert_equal lib_ctx[:target_ctx][:"policy.my_policy.result"].failure?, false
+    assert_equal lib_ctx[:target_ctx][:"policy.my_policy.result"].policy, MyPolicy.new(admin, :create)
+    assert_equal lib_ctx[:target_ctx][:"policy.my_policy.result"].context.to_h, {action: :create}
+
+    lib_ctx, _ = assert_run node: my_policy_node, target_ctx: {current_user: someone = user_class.new(:someone)}, terminus: Trailblazer::Activity::Left
+    assert_equal lib_ctx[:target_ctx][:"policy.my_policy.result"].success?, false
+    assert_equal lib_ctx[:target_ctx][:"policy.my_policy.result"].failure?, true
+    assert_equal lib_ctx[:target_ctx][:"policy.my_policy.result"].policy, MyPolicy.new(someone, :create)
+    assert_equal lib_ctx[:target_ctx][:"policy.my_policy.result"].context.to_h, {action: :create}
+  end
+
+  let(:my_policy_provider) { ->(lib_ctx, flow_options, signal, **) { return lib_ctx, flow_options, [false, "provider"] } }
+
+  it "Policy.build allows to override the {:ctx_key_for_result}, the :id is hardcoded" do
+    id_for_node, my_policy_node = Trailblazer::Macro::Policy.build(my_policy_provider, policy_context: {}, ctx_key_for_result: :my_policy_result)
+
+    assert_equal id_for_node, :policy # ID can be overridden via #step.
+
+    lib_ctx, _ = assert_run node: my_policy_node, terminus: Trailblazer::Activity::Left, exec_context: nil, seq: []
+
+    assert_equal lib_ctx[:target_ctx][:my_policy_result].success?, false
+  end
+
+  it "Policy.build allows {:name}" do
+    id_for_node, my_policy_node = Trailblazer::Macro::Policy.build(my_policy_provider, policy_context: {}, name: :my)
+
+    assert_equal id_for_node, :"policy.my"
+
+    lib_ctx, _ = assert_run node: my_policy_node, terminus: Trailblazer::Activity::Left, exec_context: nil, seq: []
+
+    assert_equal lib_ctx[:target_ctx][:"policy.my.result"].success?, false
+  end
+
+  it "Policy.build defaults" do
+    id_for_node, my_policy_node = Trailblazer::Macro::Policy.build(my_policy_provider, policy_context: {})
+
+    assert_equal id_for_node, :policy
+
+    lib_ctx, _ = assert_run node: my_policy_node, terminus: Trailblazer::Activity::Left, exec_context: nil, seq: []
+
+    assert_equal lib_ctx[:target_ctx][:"policy.result"].success?, false
   end
 end

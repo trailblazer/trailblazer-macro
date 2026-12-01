@@ -3,11 +3,11 @@ module Trailblazer
     module Policy
       module Constants
         module Policy
-          def self.Pundit(policy_class, action, name: :default)
-            node_for_policy = Pundit.build(policy_class, action, name: name)
+          def self.Pundit(policy_class, action, **options)
+            id_for_node, node_for_policy = Pundit.build(policy_class, action, **options)
 
             {
-              id: :"policy.pundit.#{name}",
+              id: id_for_node,
               node_for_call_task: node_for_policy,
             }
           end
@@ -15,10 +15,8 @@ module Trailblazer
       end
 
       module Pundit
-        def self.build(*args, name:, &block)
-          name = :"policy.pundit.#{name}" # used as node ID and in the ctx for the "result".
-
-          policy_context = Context.new(*args, name) # just like in VariableMapping, keep logic and configuration.
+        def self.build(*args, **options)
+          policy_context = Context.new(*args) # just like in VariableMapping, keep logic and configuration.
 
           pundit_node = Circuit.Builder(
             # Activity::Step.build(:build_policy, id: :build_policy, binary: false),
@@ -26,15 +24,15 @@ module Trailblazer
             [:evaluate, :evaluate, Circuit::Task::Adapter::LibInterface::InstanceMethod],
           )
 
-          Macro::Policy.build_node(
+          Macro::Policy.build(
             pundit_node,
-            name_for_result_in_ctx: name,
             policy_context: policy_context,
+            **options
           )
         end
 
         # Pundit::Decision is invoked at runtime when iterating the pipe.
-        class Context < Struct.new(:policy_class, :action, :name)
+        class Context < Struct.new(:policy_class, :action)
           # Instantiate the actual policy object, and call it.
           def build_policy(ctx, current_user: nil, model: nil, **)
             _value = policy_class.new(current_user, model) # this translates to Pundit interface.

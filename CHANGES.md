@@ -1,8 +1,16 @@
 # 3.0.0
 
-IDs in Pundit/Guard are now "policy.guard.default", "policy.pundit.default" etc
+## Policy
+
+Per default, a policy's ID is now `:policy`, regardless of the authorization layer (Pundit, Guard, etc). You can change it with :name.
+
+What used to be `ctx["policy.default.eval"]` and ctx["result.policy.default"] is now in [:"policy.result"] or, if you use :name, :"policy.#{name}.result"
+
+Default IDs are always symbols.
+
 yield in Wrap needs explicit arguments
 Nested decider now sees same ctx as the nested OP.
+
 
 
 # 2.2.0
