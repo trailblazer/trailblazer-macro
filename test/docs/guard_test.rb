@@ -31,7 +31,7 @@ class DocsGuardProcTest < Minitest::Spec
 
     it { assert_equal result[:"policy.result"].success?, true }
     it { assert_equal result[:"policy.result"].policy.source_location, [__FILE__, 8] }
-    it { assert_equal result[:"policy.result"].context, Trailblazer::Macro::Policy::Guard::Context.new( provider: result[:"policy.result"].policy) }
+    it { assert_equal result[:"policy.result"].context, Trailblazer::Macro::Policy::Guard::Context.new(provider: result[:"policy.result"].policy) }
   end
 
   #---

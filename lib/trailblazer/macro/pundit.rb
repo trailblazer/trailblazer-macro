@@ -22,11 +22,11 @@ module Trailblazer
           Macro::Policy.build(
             pundit_node,
             policy_context: policy_context,
+            exec_context: policy_context,
             **options
           )
         end
 
-        # Pundit::Decision is invoked at runtime when iterating the pipe.
         class Context < Struct.new(:policy_class, :action)
           # Instantiate the actual policy object, and call it.
           def build_pundit(ctx, current_user: nil, model: nil, **)

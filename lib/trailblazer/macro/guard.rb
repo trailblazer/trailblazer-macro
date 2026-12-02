@@ -11,7 +11,7 @@ module Trailblazer
 
       module Guard
         class Context < Struct.new(:provider)
-          def evaluate(lib_ctx, flow_options, decision, **)
+          def interpret(lib_ctx, flow_options, decision, **)
             return lib_ctx, flow_options, [!!decision, provider]
           end
         end
@@ -19,18 +19,17 @@ module Trailblazer
         class Atom < DSL::Atom
           # Build the policy node via the normalizer.
           def build_node(exec_context:, provider:, **options) # called via Normalizer.evaluate_macro
-            guard = Trailblazer::Activity::Step.build(provider, binary: false, exec_context: exec_context)
-
-            policy_context = Context.new(provider)
+            node_for_guard = Trailblazer::Activity::Step.build(provider, binary: false, exec_context: exec_context)
 
             node = Circuit.Builder(
-              [:invoke_guard, node: guard],
-              [:evaluate, :evaluate, Circuit::Task::Adapter::LibInterface::InstanceMethod],
+              [:invoke_guard, node: node_for_guard],
+              [:interpret, :interpret, Circuit::Task::Adapter::LibInterface::InstanceMethod],
             )
 
             Macro::Policy.build(
               node,
-              policy_context: policy_context,
+              policy_context: context = Context.new(provider),
+              exec_context:   context,
               **options
             )
           end

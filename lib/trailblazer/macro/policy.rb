@@ -10,7 +10,6 @@ module Trailblazer
           [:invoke_policy, node: decider_node], # this is the actual implementation, Pundit, Guard, etc.
           [:build_result, Runtime.method(:build_result), Circuit::Task::Adapter::LibInterface,
             connections: {true => [nil, Activity::Right], false => [nil, Activity::Left]},
-            merge_to_lib_ctx: {ctx_key_for_result: ctx_key_for_result}
           ]
         ]
 
@@ -18,10 +17,15 @@ module Trailblazer
         #   injections = {                          # :"policy.default.eval"
         #     Trailblazer::Activity::Railway.Inject(path) => ->(*) { condition }
         #   }
+        options_for_builder = options.slice(:exec_context) # DISCUSS: this could be implemented directly via Circuit::Builder.
 
         node = Circuit.Builder(
           *rows,
-          exec_context: policy_context
+          merge_to_lib_ctx: {
+            ctx_key_for_result: ctx_key_for_result,
+            policy_context:     policy_context
+          },
+          **options_for_builder,
         )
 
         return id_for_node, node
@@ -52,8 +56,8 @@ module Trailblazer
       module Runtime # DISCUSS: there are other ways to share this behavior with Pundit and Guard.
         module_function
 
-        def build_result(lib_ctx, flow_options, (decision, policy), target_ctx:, exec_context:, ctx_key_for_result:, **)
-          target_ctx[ctx_key_for_result] = Result.new(policy, exec_context, decision)
+        def build_result(lib_ctx, flow_options, (decision, policy), target_ctx:, policy_context:, ctx_key_for_result:, **)
+          target_ctx[ctx_key_for_result] = Result.new(policy, policy_context, decision)
 
           return lib_ctx.merge(target_ctx: target_ctx), flow_options, decision
         end

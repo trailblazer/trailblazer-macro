@@ -26,7 +26,7 @@ class PolicyTest < Minitest::Spec
         # the node could also be an entire Circuit.
         node = Trailblazer::Circuit::Node[:decide, Trailblazer::Circuit::Task::Adapter::LibInterface::InstanceMethod]
 
-        return Trailblazer::Macro::Policy.build_for(node, policy_context: context, name: :my_policy)
+        return Trailblazer::Macro::Policy.build_for(node, policy_context: context, name: :my_policy, exec_context: context)
       end
     end
 
