@@ -25,7 +25,6 @@ class NestedRescueTest < Minitest::Spec
     left :outer_err, id: "nested/failure"
   end
 
-  it { assert_match /\[>Rescue\/[\d\.]+,>nested/, Trailblazer::Developer.railway(NestedInsanity)  } # FIXME: better introspect tests for all id-generating macros.
   it { assert_run NestedInsanity, seq: [:a, :y, :z, :b, :c, :e], terminus: :success }
   it { assert_run NestedInsanity, target_ctx: {"raise-y" => true, seq: []}, seq: [:a, :y, :inner_err, :outer_err], terminus: :failure }
   it { assert_run NestedInsanity, target_ctx: {"raise-a" => true, seq: []}, seq: [:a, :y, :z, :b, :outer_err], terminus: :failure }
@@ -129,12 +128,59 @@ Rescue( SPECIFIC_EXCEPTION, handler: X )
   end
 
   # TODO: we don't leak :exception
-  it "what" do
-    raise
+  it "we don't leak {:exception}" do
+    my_activity = Class.new(Trailblazer::Operation) do
+      step Rescue() {
+        step :a
+        step :b
+      }
+      # step :capture
+      include T.def_steps(:a, :b)
+    end
+
+    lib_ctx, _ = assert_run my_activity, seq: [:a, :b], terminus: :success
+    assert_equal lib_ctx[:target_ctx].keys, [:seq]
+
+    lib_ctx, _ = assert_run my_activity, seq: Object, terminus: :failure, target_ctx: {seq: Object}
+    assert_equal lib_ctx[:target_ctx].keys, [:seq]
   end
 
-  it "we can use {:lib_interface} for the rescue handler" do
-    raise
+  it "we can use {:lib_interface} for the {:instance_method} rescue handler" do
+    my_activity = Class.new(Trailblazer::Operation) do
+      step Rescue(NoMethodError, handler: :my_handler, lib_interface: true) {
+        step :a # this always crashes.
+      }
+
+      def my_handler(lib_ctx, flow_options, signal, target_ctx:, exception:, **)
+        # TODO: we don't allow, yet, to let out other variables through lib_ctx (see Rescue and Step).
+        lib_ctx = lib_ctx.merge(target_ctx: target_ctx.merge(exception_seen_in_my_handler: exception))
+
+        return lib_ctx, flow_options, Trailblazer::Activity::Left
+      end
+    end
+
+    Trailblazer::Developer.puts(my_activity)
+
+    lib_ctx, _ = assert_run my_activity, seq: [], terminus: :failure,
+      expected_ctx_variables: {exception_seen_in_my_handler: NoMethodError}
+  end
+
+  it "we can use {:lib_interface} for the {callable} rescue handler" do
+    my_activity = Class.new(Trailblazer::Operation) do
+      def self.my_handler(lib_ctx, flow_options, signal, target_ctx:, exception:, **)
+        # TODO: we don't allow, yet, to let out other variables through lib_ctx (see Rescue and Step).
+        lib_ctx = lib_ctx.merge(target_ctx: target_ctx.merge(exception_seen_in_my_handler: exception))
+
+        return lib_ctx, flow_options, Trailblazer::Activity::Left
+      end
+
+      step Rescue(NoMethodError, handler: method(:my_handler), lib_interface: true) {
+        step :a # this always crashes.
+      }
+    end
+
+    lib_ctx, _ = assert_run my_activity, seq: [], terminus: :failure,
+      expected_ctx_variables: {exception_seen_in_my_handler: NoMethodError}
   end
 
   class RescueWithModuleHandlerTest < Minitest::Spec
@@ -255,19 +301,19 @@ Rescue(), fast_track: true {}
       # assert_equal Trailblazer::Developer::Introspect.find_path(activity, ["Each-1"])[0].id,                    "Each-1"
       # assert_equal Trailblazer::Developer::Introspect.find_path(activity, ["Each/composers_for_each"])[0].id,   "Each/composers_for_each"
 
-      assert_match (/Rescue\/\d+/), Trailblazer::Activity::Introspect::Nodes(activity).values[1].id
-      assert_match (/Rescue\/\d+/), Trailblazer::Activity::Introspect::Nodes(activity).values[2].id
-      assert_match (/Rescue\/\d+/), Trailblazer::Activity::Introspect::Nodes(activity).values[3].id
-      assert_equal "Rescue-1", Trailblazer::Activity::Introspect::Nodes(activity).values[4].id
-      assert_equal "Rescue-2", Trailblazer::Activity::Introspect::Nodes(activity).values[5].id
-      assert_match (/Rescue\/\d+/), Trailblazer::Activity::Introspect::Nodes(activity).values[6].id
-      assert_match (/Rescue\/\d+/), Trailblazer::Activity::Introspect::Nodes(activity).values[7].id
+      assert_match (/Rescue\/\d+/), activity.to_h[:circuit].nodes.keys[0]
+      assert_match (/Rescue\/\d+/), activity.to_h[:circuit].nodes.keys[1]
+      assert_match (/Rescue\/\d+/), activity.to_h[:circuit].nodes.keys[2]
+      assert_equal "Rescue-1", activity.to_h[:circuit].nodes.keys[3]
+      assert_equal "Rescue-2", activity.to_h[:circuit].nodes.keys[4]
+      assert_match (/Rescue\/\d+/), activity.to_h[:circuit].nodes.keys[5]
+      assert_match (/Rescue\/\d+/), activity.to_h[:circuit].nodes.keys[6]
     end
   end
 
   class ComplianceTest < Minitest::Spec
     it "tracing" do
-      activity = Class.new(Trailblazer::Activity::Railway) do
+      activity = Class.new(Trailblazer::Operation) do
         step Rescue(id: "Rescue/1") {
           step :validate
         }
@@ -281,23 +327,18 @@ Rescue(), fast_track: true {}
 
       ctx = {validate: false}
 
-      output, _ = trace activity, ctx
 
-      assert_equal output, %(TOP
-|-- Start.default
-|-- Rescue/1
-|   |-- Start.default
-|   `-- validate
-`-- End.failure)
+      output, _ = capture_io do
+        activity.wtf?(ctx)
+      end
+
+      assert_equal Trailblazer::Core::Utils.strip(output),
+%(\e[30m#<Class:0x>\e[0m
+|-- \e[30mRescue/1\e[0m
+|   `-- \e[37mvalidate\e[0m
+`-- \e[30mEnd.failure\e[0m
+)
     end
   end
 end
-
-=begin
-Option#call implies we need an :exec_context kwarg, since we want to separate the circuit_options from the Options-specific parameters. E.g. what if the filter
-calls another activity and needs the original circuit_options?
-
-that means pure circuit_options filter are called differently from Option ones (the first don't receive kwargs)
-=end
-
 

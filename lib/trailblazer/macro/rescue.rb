@@ -9,7 +9,8 @@ module Trailblazer
         def build_node(exceptions:, handler:, id:, lib_interface:, exec_context:, **options)
           node_for_rescue_handler =
             if lib_interface
-              Circuit::Node[handler, Circuit::Task::Adapter::LibInterface]
+              # Circuit::Node[handler, Circuit::Task::Adapter::LibInterface]
+              Activity::Step.build(handler, binary: false, exec_context: exec_context, adapters: Activity::Step::ADAPTERS_FOR_LIB, copy_from_outer_ctx: [:target_ctx, :exception])
             else
               in_node, out_node = input_and_output_nodes_for_rescue_handler
 
@@ -28,9 +29,13 @@ module Trailblazer
           circuit = node.task
 
           new_resolver_for_invoke_handler = Circuit::Resolver::Conditional.new([Runtime::Rescued], :handle_rescue, :translate_signal)
+
           circuit = Circuit::Adds.(circuit,
             [:handle_rescue, node_for_rescue_handler, :before, :translate_signal],
-            [:invoke_handler, circuit.nodes[:invoke_handler], :replace, :invoke_handler, resolver: new_resolver_for_invoke_handler],
+            # Only change the resolver for {invoke_handler}.
+            [:invoke_handler, circuit.nodes[:invoke_handler], :replace, :invoke_handler,
+              resolver: new_resolver_for_invoke_handler
+            ],
           ) # DISCUSS: patch? grabbing the original invoke_handler node is a contract breach.
 
           return wrap_options.merge(
