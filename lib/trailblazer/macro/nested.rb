@@ -27,30 +27,42 @@ module Trailblazer
     # @private
     # @api private The internals here are considered private and might change in the near future.
     #
-    # We don't need to override {Strategy.call} here to prevent {:exec_context} from being changed.
     # The decider is run in the taskWrap before the {Nested} subclass is actually called.
-    class Nested# < Trailblazer::Activity::Railway
+    class Nested
       # Dynamic is without static where we don't even know what *could* be the actual
       # nested activity until it's runtime.
       def self.Dynamic(decider_node)
         node = Circuit.Builder(
           [:decider, node: decider_node],
-          [:invoke_dynamic_activity, node: Dynamic::Node.new]
+          [:invoke_dynamic_activity, node: Dynamic::Node[nil, nil]],
+          [:translate_legacy_return_signal, Dynamic.method(:translate_legacy_return_signal)]
         )
 
         {
           node_for_call_task: node,
-          outputs: Activity::FastTrack.to_h[:outputs] # we don't have to map "thanks" to Struct's #eql behavior. (just being lazy right there)
+          outputs: Dynamic::KNOWN_OUTPUTS
         }
       end
 
       class Dynamic
-        class Node# < Circuit::Node
+        # In 2.1, we only supported :success and :failure outputs. It's now possible to translate all kind of signals here.
+        KNOWN_OUTPUTS = Activity::Railway.to_h[:outputs] # we don't have to map "thanks" to Struct's #eql behavior. (just being lazy right there)
+
+        class Node < Circuit::Node
           def call(lib_ctx, flow_options, decision, **circuit_options)
             # super(lib_ctx, flow_options, nil, **circuit_options, node: decision)
             node = Circuit::Node[decision, Circuit::Processor]
             node.(lib_ctx, flow_options, nil, **circuit_options) # FIXME: maybe we can find another way, this is tedious.
           end
+        end
+
+        def self.translate_legacy_return_signal(lib_ctx, flow_options, return_signal, **)
+          actual_semantic  = return_signal.to_h[:semantic]
+          actual_semantic = :success if return_signal.is_a?(Trailblazer::Activity::Terminus::Success)
+
+          applied_signal   = KNOWN_OUTPUTS.fetch(actual_semantic, KNOWN_OUTPUTS[:failure]).signal #is_success ? Activity::Right : Activity::Left # TODO: we could also provide PassFast/FailFast.
+
+          return lib_ctx, flow_options, applied_signal
         end
       end
 

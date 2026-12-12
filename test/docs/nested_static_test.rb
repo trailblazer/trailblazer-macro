@@ -291,102 +291,110 @@ class DocsNestedStaticTest < Minitest::Spec
   end
 end
 
-class NestedStrategyComplianceTest < Minitest::Spec
+class NestedComplianceTest < Minitest::Spec
   Song = DocsNestedStaticTest::A::Song
 
-  it "is compatible with Debugging API" do
-    trace = %{
-#:create-trace
-Song::Activity::Create
-|-- Start.default
-|-- model
-|-- Nested/decide_file_type
-|   |-- Start.default
-|   |-- route_to_nested_activity
-|   |-- DocsNestedStaticTest::A::Song::Activity::VorbisComment
-|   |   |-- Start.default
-|   |   |-- prepare_metadata
-|   |   |-- encode_cover
-|   |   `-- End.success
-|   `-- End.success
-|-- save
-`-- End.success
-#:create-trace end
-}
+  it "is compatible with {#wtf?}" do
+    output, _ = capture_io do
+      Song::Activity::Create.wtf?(params: {type: "vorbis"}, seq: [])
+    end
 
-Trailblazer::Developer.wtf?(Song::Activity::Create, {params: {type: "vorbis"}, seq: []}, id: :Create)
-
-    output, _ = trace Song::Activity::Create, params: {type: "vorbis"}, seq: []
-
-    assert_equal output, trace.split("\n")[2..-2].join("\n").sub("Song::Activity::Create", "TOP")
-
-    output, _ = trace Song::Activity::Create, params: {type: "mp3"}, seq: []
-
-    assert_equal output, %{TOP
-|-- Start.default
-|-- model
-|-- Nested/decide_file_type
-|   |-- Start.default
-|   |-- route_to_nested_activity
-|   |-- DocsNestedStaticTest::A::Song::Activity::Id3Tag
-|   |   |-- Start.default
-|   |   |-- parse
-|   |   |-- encode_id3
-|   |   `-- End.success
-|   `-- End.success
-|-- save
-`-- End.success}
-
-
-  #@ compile time
-  #@ make sure we can find tasks/compile-time artifacts in Each by using their {compile_id}.
-    assert_equal CU.strip(Trailblazer::Developer::Introspect.find_path(Song::Activity::Create,
-      ["Nested/decide_file_type", DocsNestedStaticTest::A::Song::Activity::Id3Tag, :encode_id3])[0].task.inspect),
-      %(#<Trailblazer::Activity::Circuit::Step::Binary:0x @step=#<Trailblazer::Activity::Circuit::Step::Option:0x @step=#<Trailblazer::Activity::Option::InstanceMethod:0x @filter=:encode_id3>>>)
-
-    output =
-    #:create-introspect
-    Trailblazer::Developer.render(Song::Activity::Create,
-      path: [
-        "Nested/decide_file_type", # ID of Nested()
-        Song::Activity::Id3Tag      # ID of the nested {Id3Tag} activity.
-      ]
-    )
-    #:create-introspect end
-    assert_match /@filter=:encode_id3>/, output
+    assert_equal output, %(\e[30mDocsNestedStaticTest::A::Song::Activity::Create\e[0m
+|-- \e[32mmodel\e[0m
+|-- \e[30mNested/decide_file_type\e[0m
+|   |-- \e[32mprepare_metadata\e[0m
+|   |-- \e[32mencode_cover\e[0m
+|   `-- \e[30mEnd.success\e[0m
+|-- \e[32msave\e[0m
+`-- \e[30mEnd.success\e[0m
+)
   end
 
-  # TODO: test more options.
+  it "{Developer.puts}" do
+    skip
+    Trailblazer::Developer.puts(Song::Activity::Create)
+  end
+
+  it "is compatible with {Introspect.find_path}" do
+    node = Trailblazer::Circuit::Node::Introspect.find_path(
+      Song::Activity::Create.to_node,
+      [
+        :"Nested/decide_file_type",
+        :"task_wrap.call_task",
+        :"DocsNestedStaticTest::A::Song::Activity::Id3Tag",
+        :encode_id3,
+      ]
+    )
+
+    assert_equal node,
+      Song::Activity::Create.config.circuit.nodes.fetch(:"Nested/decide_file_type")
+      .task.nodes.fetch(:"task_wrap.call_task")
+      .task.nodes.fetch(:"DocsNestedStaticTest::A::Song::Activity::Id3Tag")
+      .task.config.circuit.nodes.fetch(:"encode_id3")
+  end
+
+   # TODO: test more options.
   it "assigns ID via {Macro.id_for}" do
     activity = Class.new(Trailblazer::Operation) do
       step Nested(:decide_file_type, static: [Trailblazer::Operation])
     end
 
-    assert_equal Trailblazer::Developer::Introspect.find_path(activity,
-      ["Nested/decide_file_type"])[0].id, %{Nested/decide_file_type}
+    assert Trailblazer::Circuit::Node::Introspect.find_path(activity.to_node, [:"Nested/decide_file_type"])
   end
 
-  it do
-    pp Song::Activity::Create.config.circuit.nodes[:"Nested/decide_file_type"].task.nodes[:"task_wrap.call_task"].task
-      .nodes[:"DocsNestedStaticTest::A::Song::Activity::Id3Tag"].task.config.circuit
+  it "is compatible with {Patch}" do
+    patch = Trailblazer::Circuit::Node::Patch
+
+# Trailblazer::Developer.puts(Song::Activity::Create)
+#
+# ┌─DocsNestedStaticTest::A::Song::Activity::Create────────────────────────────────────────────┐
+# │                                        model ▶ Nested/decide_file_type ▶ End.failure       │
+# │                                      ... ──┘                                               │
+# │                      Nested/decide_file_type ▶ save ▶ End.failure                          │
+# │                      task_wrap.call_task ──┘                                               │
+# │                               decider ─┤     ▶ DocsNestedStaticTest::A::Song::Activity::VorbisComm │
+# │DocsNestedStaticTest::A::Song::Activity::Id3T                                               │
+# │                             parse ─┤   │     ▶ encode_id3 ▶ End.failure                    │
+# │          task_wrap.call_task ──┘   │   │                                                   │
+# │           invoke_provider ─┤       │   │                                                   │
+# │                is_signal? ─┤       │   │     ▶  ▶ compute_binary_signal                    │
+# │    compute_binary_signal ──┘       │   │                                                   │
+# │                        encode_id3 ─┤   │     ▶ End.success ▶ End.failure                   │
+
+    my_strategy_to_replace_the_entire_task_wrap =
+      Trailblazer::Activity::DSL::Feature::Patch::Strategy.new(
+        ->(id, node) {
+          # step node_for_call_task: node, id: id, replace: id, inherit: true
+          #
+          # The problem is, we cannot use {step replace, inherit} because it will reset the :outputs, so we really
+          # brute-force the new circuit into the Topology.
+          config.circuit = Trailblazer::Circuit::Adds.(
+            config.circuit,
+            [
+              id, node,
+              :replace, id
+            ]
+          )
+        }
+      )
 
     #:patch
     faster_mp3 = Trailblazer::Circuit::Node::Patch.(
-      Song::Activity::Create,
-      ["Nested/decide_file_type", Song::Activity::Id3Tag],
-      adds: [
-
-        -> { step :fast_encode_id3, replace: :encode_id3 }
-      ]
+      Song::Activity::Create.to_node,
+      [
+        patch::Option[:"Nested/decide_file_type", my_strategy_to_replace_the_entire_task_wrap], # replace the entire tw pipe node.
+        patch::Option[:"task_wrap.call_task", patch::Strategy],
+        patch::Option[Song::Activity::Id3Tag.to_s.to_sym, patch::Strategy], # we're brute-forcing the patched Id3Tag here into the Nested pipe. If the outputs had changed, this would be a problem.
+      ],
+      adds: nil,
+      # strategy: Trailblazer::Activity::DSL::Feature::Patch::Strategy.new,
+      strategy_for_leaf: Trailblazer::Activity::DSL::Feature::Patch::Strategy.new(->(*) { step T.def_steps(:fast_encode_id3).method(:fast_encode_id3), replace: :encode_id3 })
     )
     #:patch end
-    faster_mp3.include(T.def_steps(:fast_encode_id3))
-# Trailblazer::Developer.wtf?(faster_mp3, [{params: {type: "mp3"}, seq: []}])
 
-  #@ Original class isn't changed.
-    assert_invoke Song::Activity::Create, params: {type: "mp3"}, seq: "[:model, :parse, :encode_id3, :save]"
-  #@ Patched class runs
-    assert_invoke faster_mp3, params: {type: "mp3"}, seq: "[:model, :parse, :fast_encode_id3, :save]"
+    # Original class isn't changed.
+    assert_run Song::Activity::Create, target_ctx: {params: {type: "mp3"}, seq: []}, seq: [:model, :parse, :encode_id3, :save], terminus: :success
+    assert_run node: faster_mp3, target_ctx: {params: {type: "mp3"}, seq: []}, seq: [:model, :parse, :fast_encode_id3, :save], terminus: :success
   end
 end
 
@@ -505,43 +513,46 @@ class DocsNestedDynamicTest < Minitest::Spec
 
   it "{VorbisComment}'s {End.unsupported_file_format} is mapped to {:failure}" do
     #@ {End.pass_fast} goes success for Id3Tag
-    assert_invoke C::Song::Activity::Create, seq: %{[:model, :parse, :save]}, params: {type: "mp3"}
+    assert_run C::Song::Activity::Create, seq: [:model, :parse, :save], target_ctx: {seq: [], params: {type: "mp3"}}, terminus: :success
     #@ {End.fail_fast} goes failure for Id3Tag
-    assert_invoke C::Song::Activity::Create, seq: %{[:model, :parse]}, params: {type: "mp3"}, parse: false, terminus: :failure
+    assert_run C::Song::Activity::Create, seq: [:model, :parse], target_ctx: {seq: [], params: {type: "mp3"}, parse: false}, terminus: :failure
 
-    assert_invoke C::Song::Activity::Create, seq: %{[:model, :prepare_metadata, :encode_cover, :save]}, params: {type: "vorbis"}
-    assert_invoke C::Song::Activity::Create, seq: %{[:model, :prepare_metadata]}, params: {type: "vorbis"}, prepare_metadata: false, terminus: :failure
+    assert_run C::Song::Activity::Create, seq: [:model, :prepare_metadata, :encode_cover, :save], target_ctx: {seq: [], params: {type: "vorbis"}}, terminus: :success
+    assert_run C::Song::Activity::Create, seq: [:model, :prepare_metadata], target_ctx: {seq: [], params: {type: "vorbis"}, prepare_metadata: false}, terminus: :failure
     #@ VorbisComment :unsupported_file_format is mapped to :failure
-    assert_invoke C::Song::Activity::Create, seq: %{[:model, :prepare_metadata, :encode_cover]}, params: {type: "vorbis"}, encode_cover: false, terminus: :failure
+    assert_run C::Song::Activity::Create, seq: [:model, :prepare_metadata, :encode_cover], target_ctx: {seq: [], params: {type: "vorbis"}, encode_cover: false}, terminus: :failure
   end
 
-  it "is compatible with Debugging API" do
-    output, _ = trace A::Song::Activity::Create, params: {type: "mp3"}, seq: []
-
-    assert_equal output, %{TOP
-|-- Start.default
-|-- model
-|-- Nested/decide_file_type
-|   |-- Start.default
-|   |-- call_dynamic_nested_activity
-|   |   `-- DocsNestedStaticTest::A::Song::Activity::Id3Tag
-|   |       |-- Start.default
-|   |       |-- parse
-|   |       |-- encode_id3
-|   |       `-- End.success
-|   `-- End.success
-|-- save
-`-- End.success}
-
-    #@ we can look into non-dynamic parts
-    assert_equal Trailblazer::Developer::Introspect.find_path(A::Song::Activity::Create,
-      ["Nested/decide_file_type", :call_dynamic_nested_activity])[0].task.class.inspect, %{Method}
-
-    #@ we can't look into the dynamic parts
-    assert_raises do
-      Trailblazer::Developer::Introspect.find_path(A::Song::Activity::Create,
-        ["Nested/decide_file_type", :call_dynamic_nested_activity, DocsNestedStaticTest::A::Song::Activity::Id3Tag])[0]
+  it "is compatible with {#wtf?}" do
+    output, _ = capture_io do
+      A::Song::Activity::Create.wtf?(params: {type: "mp3"}, seq: [])
     end
+
+    assert_equal output, %(\e[30mDocsNestedDynamicTest::A::Song::Activity::Create\e[0m
+|-- \e[32mmodel\e[0m
+|-- \e[30mNested/decide_file_type\e[0m
+|   |-- \e[32mparse\e[0m
+|   |-- \e[32mencode_id3\e[0m
+|   `-- \e[30mEnd.success\e[0m
+|-- \e[32msave\e[0m
+`-- \e[30mEnd.success\e[0m
+)
+  end
+
+  it "is compatible with {Introspect.find_path}" do
+    node = Trailblazer::Circuit::Node::Introspect.find_path(
+      A::Song::Activity::Create.to_node,
+      [
+        :"Nested/decide_file_type",
+        :"task_wrap.call_task",
+        :invoke_dynamic_activity,
+      ]
+    )
+
+    assert_equal node,
+      A::Song::Activity::Create.config.circuit.nodes.fetch(:"Nested/decide_file_type")
+      .task.nodes.fetch(:"task_wrap.call_task")
+      .task.nodes.fetch(:"invoke_dynamic_activity")
   end
 end
 
