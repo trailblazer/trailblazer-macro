@@ -49,7 +49,7 @@ module Trailblazer
         block_activity, outputs_from_block_activity = Trailblazer::Macro.block_activity_for(block_activity, exec_context: exec_context, &block)
         failing_termini_signals = outputs_from_block_activity.collect { |_, output| output.signal.is_a?(Activity::Terminus::Failure) ? output.signal : nil }.compact
 
-        iterated_node = Circuit::Builder.Node(block_activity, Circuit::Processor, exec_context: exec_context)
+        iterated_node = Circuit::Builder.Node(block_activity, Circuit::Processor)
 
         item_and_index_filter = Item_and_index_filterBuilder.new(item_key: item_key)
 
@@ -70,11 +70,11 @@ module Trailblazer
         each_node = Circuit.Builder(
           [:init, Runtime.method(:init)],
           [:fetch_value_from_dataset, Runtime.method(:fetch_value_from_dataset),
-            connections: Circuit::Resolver::Conditional.new(["next"], :vm_input, nil)
+            connections: Circuit::Resolver::Conditional.new(["next"], :input_for_iteration, nil)
           ],
-          [:vm_input, node: in_node],
+          [:input_for_iteration, node: in_node],
           [:user_logic, node: iterated_node],
-          [:vm_output, node: out_node, connections: Circuit::Resolver::Conditional.new(failing_termini_signals, nil, :fetch_value_from_dataset)], # DISCUSS: vmin/user_logic/vm_out could be separate, nested activity.
+          [:output_for_iteration, node: out_node, connections: Circuit::Resolver::Conditional.new(failing_termini_signals, nil, :fetch_value_from_dataset)], # DISCUSS: vmin/user_logic/vm_out could be separate, nested activity.
 
           copy_from_outer_ctx: [:target_ctx], copy_to_outer_ctx: [:target_ctx], scoped: true
         )

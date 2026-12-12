@@ -669,35 +669,64 @@ class EachPureTest < Minitest::Spec
 end
 
 #~ignore
-class EachStrategyComplianceTest < Minitest::Spec
+class EachComplianceTest < Minitest::Spec
   Song = EachPureTest::Song
 
-  it do
+  it "is compatible with Patch" do
+    patch = Trailblazer::Circuit::Node::Patch
+
+    my_cover = Class.new(Song::Activity::Cover) do
+      step Each(dataset_from: :composers_for_each, collect: true, Out() => [:seq]) {
+        step :notify_composers
+      }, replace: :"Each/composers_for_each", Out() => [:seq]
+    end
+
     EachPureTest::Mailer.send_options = []
 
     #:patch
-    cover_patched = Trailblazer::Activity::DSL::Linear::Patch.(
-      Song::Activity::Cover,
-      ["Each/composers_for_each", "iterated_block"],
-      -> { step :log_email }
-    )
+    # cover_patched = Trailblazer::Activity::DSL::Linear::Patch.(
+    #   Song::Activity::Cover,
+    #   ["Each/composers_for_each", "iterated_block"],
+    #   -> { step :log_email }
+    # )
     #:patch end
-    cover_patched.include(T.def_steps(:log_email, :notify_composers))
+
+    my_patched_node = Trailblazer::Circuit::Node::Patch.(
+      my_cover.to_node,
+
+      [
+        patch::Option[[:"Each/composers_for_each"], MY_STRATEGY_TO_PATCH_THE_TOPOLOGY_CIRCUIT], # replace the entire tw pipe node.
+        patch::Option[:"task_wrap.call_task", patch::Strategy], # replace pipe from Wrap in tw using Circuit:::Patch.
+        patch::Option[:user_logic, patch::Strategy], # replace block activity in pipe using Circuit:::Patch.
+      ],
+      adds: nil,
+      strategy_for_leaf: Trailblazer::Activity::DSL::Feature::Patch::Strategy.new(->(*) { step T.def_steps(:log_email).method(:log_email) })
+    )
+
+    cover_patched = my_patched_node.task
+    Trailblazer::Developer.puts(cover_patched)
+    # pp Trailblazer::Developer.find_path(my_patched_node, [:"Each/composers_for_each", :"task_wrap.call_task", :user_logic])
+
+    # DISCUSS: this is not gonna work, because the user_logic block_activity is not recomputed via subclassing, and hence
+    #          the exec_context is not reset, it's still pointing to the original {Cover}.
+    # cover_patched.include(T.def_steps(:log_email, :notify_composers))
 
   #@ Original class isn't changed.
-    lib_ctx, _ = assert_run Song::Activity::Cover, target_ctx: {params: {id: 1}},
+    assert_run Song::Activity::Cover, target_ctx: {params: {id: 1}, seq: []},
       expected_ctx_variables: {
           model: Song.find_by(id: 1),
         },
-      seq: "[:rearrange]"
+      seq: [:rearrange],
+      terminus: :success
 
   #@ Patched class runs
   # Trailblazer::Developer.wtf?(cover_patched, [params: {id: 1}, seq: []])
-    assert_invoke cover_patched, params: {id: 1},
+    assert_run cover_patched, target_ctx: {params: {id: 1}, seq: []},
       expected_ctx_variables: {
           model: Song.find_by(id: 1),
         },
-      seq: "[:notify_composers, :log_email, :notify_composers, :log_email, :rearrange]"
+      seq: [:log_email, :log_email, :rearrange],
+      terminus: :success
   end
 
 
@@ -1028,8 +1057,6 @@ class DocsEachUnitTest < Minitest::Spec
     assert_equal lib_ctx, {target_ctx: {**ctx, collected_from_each: ["1", "2", "3"]},}
   end
 end
-
-# FIXME: allow passing {:exec_context}?
 
 class EachInEachTest < Minitest::Spec
   it "what" do
