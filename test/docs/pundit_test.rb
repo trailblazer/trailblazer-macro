@@ -106,9 +106,27 @@ class DocsPunditProcTest < Minitest::Spec
     end
   end
 
-  it "we can replace the decider node (if we know the path)
+  it "is compatible with Patch
+  we can replace the decider node (if we know the path)
 this could be done via WrapRuntime, too" do
-    my_top_node = Trailblazer::Circuit::Node[Create, Trailblazer::Circuit::Processor]
+    patch = Trailblazer::Circuit::Node::Patch
+my_strategy_to_replace_the_entire_task_wrap =
+      Trailblazer::Activity::DSL::Feature::Patch::Strategy.new(
+        ->(id, node) {
+          # step node_for_call_task: node, id: id, replace: id, inherit: true
+          #
+          # The problem is, we cannot use {step replace, inherit} because it will reset the :outputs, so we really
+          # brute-force the new circuit into the Topology.
+          config.circuit = Trailblazer::Circuit::Adds.(
+            config.circuit,
+            [
+              id, node,
+              :replace, id
+            ]
+          )
+        }
+      )
+
 
     # pp Trailblazer::Circuit::Node::Introspect.find_path(my_top_node, [:policy, :"task_wrap.call_task", :invoke_policy, :build_pundit])
     # TODO: nest Topologys and replace a nested Pundit policy.
@@ -118,15 +136,19 @@ this could be done via WrapRuntime, too" do
       return lib_ctx, flow_options, AnotherPolicy.new
     end
 
+    my_adds = [[:my_build_pundit, Trailblazer::Circuit::Node[my_mock_pundit_build_policy_step, Trailblazer::Circuit::Task::Adapter::LibInterface], :replace, :build_pundit]]
+
     my_create_node = Trailblazer::Circuit::Node::Patch.(
-      my_top_node,
-      # [[:policy, :"task_wrap.call_task"], :invoke_policy],
-      [:policy, :"task_wrap.call_task", :invoke_policy],
-
-      adds: [[:build_pundit, Trailblazer::Circuit::Node[my_mock_pundit_build_policy_step, Trailblazer::Circuit::Task::Adapter::LibInterface], :replace, :build_pundit]],
-
-      processor_for_adds: Trailblazer::Activity::DSL::Feature::Patch::Deep # DISCUSS: only needed when we need to create Topologys.
+      Create.to_node,
+      [
+        patch::Option[:policy, my_strategy_to_replace_the_entire_task_wrap], # replace the entire tw pipe node.
+        patch::Option[:"task_wrap.call_task", patch::Strategy], # replace pipe from Wrap in tw using Circuit:::Patch.
+        patch::Option[:invoke_policy, patch::Strategy], # replace block activity in pipe using Circuit:::Patch.
+      ],
+      adds: my_adds,
     )
+
+    # Trailblazer::Developer.puts(my_create_node.task)
 
     # Create isn't changed
     lib_ctx, _ = assert_run Create, terminus: :failure, seq: []
@@ -134,7 +156,6 @@ this could be done via WrapRuntime, too" do
 
     lib_ctx, _ = assert_run my_create_node.task, terminus: :success, seq: []
     assert_equal lib_ctx[:target_ctx][:"policy.result"].policy, AnotherPolicy.new(nil, nil)
-
   end
 
   it {
