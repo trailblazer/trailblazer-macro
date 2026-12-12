@@ -41,15 +41,6 @@ Minitest::Spec.class_eval do
   include Trailblazer::Core::Utils::AssertRun
   include Trailblazer::Core::Utils::AssertEqual
 
-  def trace(activity, ctx)
-    ctx, flow_options, signal = Trailblazer::Activity::Railway.__(activity, ctx, **Trailblazer::Developer::Trace.options_for_canonical_invoke)
-
-    stack = flow_options[:stack]
-
-    output = Trailblazer::Developer::Trace::Present.(stack) do |trace_nodes:, **|
-      {node_options: {trace_nodes[0] => {label: "TOP"}}}
-    end.gsub(/:\d+/, "")
-
-    return output, signal, ctx
-  end
+  MY_STRATEGY_TO_PATCH_THE_TOPOLOGY_CIRCUIT =
+    Trailblazer::Activity::DSL::Feature::Patch::Strategy.new(Trailblazer::Activity::DSL::Feature::Patch::Strategy::PATCH_TOPOLOGY_CIRCUIT)
 end

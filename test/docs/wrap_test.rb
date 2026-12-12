@@ -651,23 +651,6 @@ class WrapUnitTest < Minitest::Spec
 # │          task_wrap.call_task ──┘   │   │                                                   │
 # │                  validate ─┤       │   │     ▶ End.success ▶ End.failure
 
-    my_strategy_to_replace_the_entire_task_wrap =
-      Trailblazer::Activity::DSL::Feature::Patch::Strategy.new(
-        ->(id, node) {
-          # step node_for_call_task: node, id: id, replace: id, inherit: true
-          #
-          # The problem is, we cannot use {step replace, inherit} because it will reset the :outputs, so we really
-          # brute-force the new circuit into the Topology.
-          config.circuit = Trailblazer::Circuit::Adds.(
-            config.circuit,
-            [
-              id, node,
-              :replace, id
-            ]
-          )
-        }
-      )
-
     my_activity = self.my_activity
 
     # Test the Patch interface:
@@ -677,7 +660,7 @@ class WrapUnitTest < Minitest::Spec
       my_activity.to_node,
 
       [
-        patch::Option[[:"Wrap/WrapUnitTest::HandleUnsafeProcess"], my_strategy_to_replace_the_entire_task_wrap], # replace the entire tw pipe node.
+        patch::Option[[:"Wrap/WrapUnitTest::HandleUnsafeProcess"], MY_STRATEGY_TO_PATCH_THE_TOPOLOGY_CIRCUIT], # replace the entire tw pipe node.
         # patch::Option[[:"Wrap/WrapUnitTest::HandleUnsafeProcess", :"task_wrap.call_task"], my_strategy_to_replace_the_call_task], # replace the entire tw pipe node.
         patch::Option[:"task_wrap.call_task", patch::Strategy], # replace pipe from Wrap in tw using Circuit:::Patch.
         patch::Option[:block_activity, patch::Strategy], # replace block activity in pipe using Circuit:::Patch.

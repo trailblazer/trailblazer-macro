@@ -361,28 +361,11 @@ class NestedComplianceTest < Minitest::Spec
 # │    compute_binary_signal ──┘       │   │                                                   │
 # │                        encode_id3 ─┤   │     ▶ End.success ▶ End.failure                   │
 
-    my_strategy_to_replace_the_entire_task_wrap =
-      Trailblazer::Activity::DSL::Feature::Patch::Strategy.new(
-        ->(id, node) {
-          # step node_for_call_task: node, id: id, replace: id, inherit: true
-          #
-          # The problem is, we cannot use {step replace, inherit} because it will reset the :outputs, so we really
-          # brute-force the new circuit into the Topology.
-          config.circuit = Trailblazer::Circuit::Adds.(
-            config.circuit,
-            [
-              id, node,
-              :replace, id
-            ]
-          )
-        }
-      )
-
     #:patch
     faster_mp3 = Trailblazer::Circuit::Node::Patch.(
       Song::Activity::Create.to_node,
       [
-        patch::Option[:"Nested/decide_file_type", my_strategy_to_replace_the_entire_task_wrap], # replace the entire tw pipe node.
+        patch::Option[:"Nested/decide_file_type", MY_STRATEGY_TO_PATCH_THE_TOPOLOGY_CIRCUIT], # replace the entire tw pipe node.
         patch::Option[:"task_wrap.call_task", patch::Strategy],
         patch::Option[Song::Activity::Id3Tag.to_s.to_sym, patch::Strategy], # we're brute-forcing the patched Id3Tag here into the Nested pipe. If the outputs had changed, this would be a problem.
       ],

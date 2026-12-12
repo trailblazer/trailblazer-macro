@@ -110,23 +110,6 @@ class DocsPunditProcTest < Minitest::Spec
   we can replace the decider node (if we know the path)
 this could be done via WrapRuntime, too" do
     patch = Trailblazer::Circuit::Node::Patch
-my_strategy_to_replace_the_entire_task_wrap =
-      Trailblazer::Activity::DSL::Feature::Patch::Strategy.new(
-        ->(id, node) {
-          # step node_for_call_task: node, id: id, replace: id, inherit: true
-          #
-          # The problem is, we cannot use {step replace, inherit} because it will reset the :outputs, so we really
-          # brute-force the new circuit into the Topology.
-          config.circuit = Trailblazer::Circuit::Adds.(
-            config.circuit,
-            [
-              id, node,
-              :replace, id
-            ]
-          )
-        }
-      )
-
 
     # pp Trailblazer::Circuit::Node::Introspect.find_path(my_top_node, [:policy, :"task_wrap.call_task", :invoke_policy, :build_pundit])
     # TODO: nest Topologys and replace a nested Pundit policy.
@@ -141,7 +124,7 @@ my_strategy_to_replace_the_entire_task_wrap =
     my_create_node = Trailblazer::Circuit::Node::Patch.(
       Create.to_node,
       [
-        patch::Option[:policy, my_strategy_to_replace_the_entire_task_wrap], # replace the entire tw pipe node.
+        patch::Option[:policy, MY_STRATEGY_TO_PATCH_THE_TOPOLOGY_CIRCUIT], # replace the entire tw pipe node.
         patch::Option[:"task_wrap.call_task", patch::Strategy], # replace pipe from Wrap in tw using Circuit:::Patch.
         patch::Option[:invoke_policy, patch::Strategy], # replace block activity in pipe using Circuit:::Patch.
       ],
