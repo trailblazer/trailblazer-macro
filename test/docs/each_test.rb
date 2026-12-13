@@ -729,69 +729,49 @@ class EachComplianceTest < Minitest::Spec
       terminus: :success
   end
 
+  it "complies with {Introspect.find_path}" do
+    # find_path
+    node = Trailblazer::Circuit::Node::Introspect.find_path(
+      Song::Activity::Cover.to_node,
+      [:"Each/composers_for_each", :"task_wrap.call_task", :user_logic, :notify_composers]
+    )
 
-  it "find_path" do
-    assert_equal CU.strip(Trailblazer::Developer::Introspect.find_path(Song::Activity::Cover,
-      ["Each/composers_for_each", "iterated_block", :notify_composers])[0].task.inspect),
-      %(#<Trailblazer::Activity::Circuit::Step::Binary:0x @step=#<Trailblazer::Activity::Circuit::Step::Option:0x @step=#<Trailblazer::Activity::Option::InstanceMethod:0x @filter=:notify_composers>>>)
-
-=begin
-#:find_path
-node, _ = Trailblazer::Developer::Introspect.find_path(
-  Song::Activity::Cover,
-  ["Each/composers_for_each", "iterated_block", :notify_composers])
-#=> #<Node ...>
-#:find_path end
-=end
-
+    assert_equal node, Song::Activity::Cover
+      .config.circuit.nodes.fetch(:"Each/composers_for_each")
+      .task.nodes.fetch(:"task_wrap.call_task")
+      .task.nodes.fetch(:"user_logic")
+      .task.config.circuit.nodes.fetch(:notify_composers)
   end
-
-  it "{#find_path} for Each(Activity) with anonymous class" do
-    id = nil
-
-    activity = Class.new(Trailblazer::Operation) do
-      sub_activity = Class.new(Trailblazer::Operation) do
-        step :notify_composers
-      end
-      id = sub_activity.to_s
-
-      step :model
-      step Each(sub_activity, dataset_from: :composers_for_each)
-      step :rearrange
-
-      def composers_for_each(ctx, model:, **)
-        model.composers
-      end
-      # include CoverMethods
-    end
-
-    node, _activity = Trailblazer::Developer::Introspect.find_path(activity,
-      [%{Each/#{id}}, "iterated_block"])
-
-    assert_equal _activity.class.inspect, "Trailblazer::Activity"
-
-    #@ inside {invoke_block_activity}
-    node, _activity = Trailblazer::Developer::Introspect.find_path(activity,
-      [%{Each/#{id}}, "iterated_block", :notify_composers])
-
-    assert_equal CU.strip(node.task.inspect),
-      %(#<Trailblazer::Activity::Circuit::Step::Binary:0x @step=#<Trailblazer::Activity::Circuit::Step::Option:0x @step=#<Trailblazer::Activity::Option::InstanceMethod:0x @filter=:notify_composers>>>)
-    assert_equal _activity.class.inspect, "Trailblazer::Activity"
-  end
-
 
   it "tracing" do
     EachPureTest::Mailer.send_options = []
-    #:wtf
-    Trailblazer::Developer.wtf?(Song::Activity::Cover, {
-      params: {id: 1},
-      #~meths
-      seq: []
-      #~meths end
-    },
-    id: :Create,
-    )
-    #:wtf end
+    # #:wtf
+    # Trailblazer::Developer.wtf?(Song::Activity::Cover, {
+    #   params: {id: 1},
+    #   #~meths
+    #   seq: []
+    #   #~meths end
+    # },
+    # id: :Create,
+    # )
+    # #:wtf end
+
+    out, _ = capture_io do
+        result = Song::Activity::Cover.wtf?(seq: [], params: {id: 1})
+
+        assert result.success?
+      end
+
+      assert_equal out, %(\e[30mEachPureTest::Song::Activity::Cover\e[0m
+|-- \e[32mmodel\e[0m
+|-- \e[30mEach/composers_for_each\e[0m
+|   |-- \e[32mnotify_composers\e[0m
+|   |-- \e[30mEnd.success\e[0m
+|   |-- \e[32mnotify_composers\e[0m
+|   `-- \e[30mEnd.success\e[0m
+|-- \e[32mrearrange\e[0m
+`-- \e[30mEnd.success\e[0m
+)
   end
 end
 
@@ -799,13 +779,25 @@ end
 #@ dataset: []
 class EachEmptyDatasetTest < Minitest::Spec
   it do
-    activity = Class.new(Trailblazer::Operation) do
+    my_activity = Class.new(Trailblazer::Operation) do
       step Each() {
         step :raise
       }
     end
+# Trailblazer::Developer.puts(my_activity)
+    assert_run my_activity, target_ctx: {dataset: []}, terminus: :success
+  end
 
-    assert_invoke activity, dataset: []
+  it "we can rewire the {:empty} output to handle the case the dataset's empty" do
+    my_activity = Class.new(Trailblazer::Operation) do
+    puts "buildling"
+    puts "@@@@@ #{Each().inspect}"
+      step Each() {
+        # step :raise
+      }, Output(:empty) => Track(:failure)
+    end
+
+    assert_run my_activity, target_ctx: {dataset: []}, terminus: :failure
   end
 end
 

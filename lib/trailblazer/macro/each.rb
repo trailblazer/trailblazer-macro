@@ -1,6 +1,10 @@
 module Trailblazer
   module Macro
     module Each
+      module Signal
+        Empty = Class.new
+      end
+
       class Atom < DSL::Atom
         def build_node(**options)
           Each.build_node(**options)
@@ -8,7 +12,9 @@ module Trailblazer
       end
 
       module Runtime
-        def self.init(lib_ctx, flow_options, signal, target_ctx:, **)
+        module_function
+
+        def init(lib_ctx, flow_options, signal, target_ctx:, **)
           dataset = target_ctx.fetch(:dataset)
 
           return lib_ctx.merge(
@@ -16,7 +22,11 @@ module Trailblazer
           ), flow_options, signal
         end
 
-        def self.fetch_value_from_dataset(lib_ctx, flow_options, signal, enumerator:, **)
+        def empty?(lib_ctx, flow_options, signal, enumerator:, **)
+          return lib_ctx, flow_options, enumerator.size.zero?
+        end
+
+        def fetch_value_from_dataset(lib_ctx, flow_options, signal, enumerator:, **)
           value, index = enumerator.next
 
           return lib_ctx.merge(value: value, index: index), flow_options, "next"
@@ -36,9 +46,6 @@ module Trailblazer
       end
 # FIXME: make easier to read, structural behavior and "features" such as {:collect}.
       module Helper
-        # TODO: explain termini routing, Inject usage for "block activity", Out() => []
-        #       BLOG: Each() is a perfect example of how versatile the TRB mechanics are
-
         # @api private The internals here are considered private and might change at some point.
         def Each(block_activity = nil, **options, &block)
           Atom.new(options.merge(block_activity: block_activity, block: block))
@@ -53,7 +60,11 @@ module Trailblazer
 
         item_and_index_filter = Item_and_index_filterBuilder.new(item_key: item_key)
 
-    options_for_each = {} # the top level Each thingy.
+        # the top level Each node.
+        options_for_each = {
+          # With this tuple, we're creating another output to handle a potentially empty dataset.
+          Activity::Railway.Output(:empty, signal: Signal::Empty) => Activity::Railway.Track(:success)
+        }
 
     collect_value_node_builder = {}
     if collect
@@ -69,6 +80,7 @@ module Trailblazer
 
         each_node = Circuit.Builder(
           [:init, Runtime.method(:init)],
+          [:empty?, Runtime.method(:empty?),  connections: {true => [nil, Signal::Empty], false => [:fetch_value_from_dataset, false]}],
           [:fetch_value_from_dataset, Runtime.method(:fetch_value_from_dataset),
             connections: Circuit::Resolver::Conditional.new(["next"], :input_for_iteration, nil)
           ],
