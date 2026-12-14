@@ -2,7 +2,7 @@ module Trailblazer
   module Macro
     class Model
       module Helper
-        def Model(model_class = nil, action = :new, find_by_key = :id, id: 'model.build', not_found_terminus: false)
+        def Model(model_class = nil, action = :new, find_by_key = :id, id: :"model.build", not_found_terminus: false)
           node = Activity::Step.build(Model.new, binary: true)
 
           injections = {

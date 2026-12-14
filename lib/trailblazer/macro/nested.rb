@@ -3,13 +3,20 @@ module Trailblazer
     class Nested
       module Helper
         # {Nested} macro.
-        def Nested(decider, id: Macro.id_for(decider, macro: :Nested, hint: decider), static: [])
-          Atom.new({decider: decider, id: id, static: static})
+        def Nested(decider, static: [], **options)
+          Atom.new({decider: decider, static: static, **options})
         end
       end
 
       class Atom < DSL::Atom
-        def build_node(exec_context:, decider:, static:, id:, **)
+        def build_node(
+          exec_context:,
+          decider:,
+          static:,
+          macro_index:,
+          id: Macro.id_for(decider, macro: :Nested, macro_index: macro_index),
+          ** # TODO: remove.
+        )
           decider_node = Activity::Step.build(decider, exec_context: exec_context, binary: false) # TODO: we could allow {:lib_interface}.
 
           options =

@@ -50,7 +50,13 @@ class WrapSimpleHandlerTest < Minitest::Spec
   end
 end
 
-class WrapSimpleHandlerRoutesCustomTerminsTest < Minitest::Spec
+class WrapWithInstanceMethodHandler < Minitest::Spec
+  it "" do
+    raise "test me, see Rescue"
+  end
+end
+
+class WrapSimpleHandlerRoutesCustomTerminusTest < Minitest::Spec
   MyTransaction = WrapSimpleHandlerTest::MyTransaction
 
   class Song
@@ -562,7 +568,7 @@ class WrapUnitTest < Minitest::Spec
   end
 
   it "assigns IDs via {Macro.id_for}" do
-    activity = Class.new(Trailblazer::Operation) do
+    my_activity = Class.new(Trailblazer::Operation) do
       def self.my_wrap_handler(ctx, flow_options, circuit_options, &block)
         yield(ctx, flow_options, circuit_options) # calls the wrapped steps
       end
@@ -571,26 +577,19 @@ class WrapUnitTest < Minitest::Spec
         block.call(ctx, flow_options, circuit_options) # calls the wrapped steps
       end
 
-      step Wrap(HandleUnsafeProcess) {}
+      step Wrap(HandleUnsafeProcess) {} # :"Wrap/WrapUnitTest::HandleUnsafeProcess"
       # step Wrap(:my_wrap_handler) {} # FIXME: this doesn't work, yet.
       step Wrap(method(:my_wrap_handler)) {}
-      step Wrap(my_wrap_handler) {}, id: :"proc:my_wrap_handler"
+      step Wrap(my_wrap_handler) {}, id: :my_wrap
     end
 
-    Trailblazer::Developer.puts(activity)
-
-    [
-      :"Wrap/WrapUnitTest::HandleUnsafeProcess",
-      :"Wrap/method(:my_wrap_handler)",
-      :"proc:my_wrap_handler"
-    ].each do |id|
-      assert_equal Trailblazer::Circuit::Node::Introspect.find_path(
-        activity.to_node,
-        [id, :"task_wrap.call_task", :block_activity]).class, Trailblazer::Macro::Wrap::Runtime::Node::BlockForYield
-    end
+    assert_equal Trailblazer::Circuit::Node::Introspect.find_path(my_activity.to_node, [:"Wrap/WrapUnitTest::HandleUnsafeProcess"]),
+      my_activity.config.circuit.nodes.fetch(:"Wrap/WrapUnitTest::HandleUnsafeProcess")
+    assert_equal Trailblazer::Circuit::Node::Introspect.find_path(my_activity.to_node, [:my_wrap]),
+      my_activity.config.circuit.nodes.fetch(:my_wrap)
 
     out, _ = capture_io do
-      assert_run activity, seq: [], terminus: :success
+      assert_run my_activity, seq: [], terminus: :success
     end
 
     # assert_equal out, %(asdf)

@@ -1,5 +1,11 @@
 # 3.0.0
 
+## Each
+
+step Each() {
+  step ...
+}, Output(:empty) => Track(:failure)
+
 ## Policy
 
 Per default, a policy's ID is now `:policy`, regardless of the authorization layer (Pundit, Guard, etc). You can change it with :name.

@@ -52,7 +52,18 @@ module Trailblazer
         end
       end
 
-      def self.build_node(block_activity: nil, exec_context:, dataset_from: nil, item_key: :item, id: Macro.id_for(block_activity, macro: :Each, hint: dataset_from), collect: false, block:, **variable_mapping_options_for_iterated)
+      def self.build_node(
+        block_activity: nil,
+        dataset_from: nil,
+        exec_context:, # from DSL.
+        macro_index:, # from DSL.
+        block:,
+        item_key: :item,
+        collect: false,
+        id: Macro.id_for(block_activity, macro: :Each, hint: dataset_from, macro_index: macro_index),
+        **variable_mapping_options_for_iterated
+      )
+
         block_activity, outputs_from_block_activity = Trailblazer::Macro.block_activity_for(block_activity, exec_context: exec_context, &block)
         failing_termini_signals = outputs_from_block_activity.collect { |_, output| output.signal.is_a?(Activity::Terminus::Failure) ? output.signal : nil }.compact
 

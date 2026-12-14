@@ -3,12 +3,20 @@ module Trailblazer
     module Wrap
       class Atom < DSL::Atom
         # Build the wrap node via the normalizer.
-        def call(*, default_options:, exec_context: default_options.fetch(:exec_context), **) # called via Normalizer.evaluate_macro
-          Wrap.build_node(**options, exec_context: exec_context)
+        def build_node(**options)
+          Wrap.build_node(**options)
         end
       end
 
-      def self.build_node(handler_for_wrap:, adapter: Runtime::YieldAdapter, block:, id:, exec_context:)
+      def self.build_node(
+        handler_for_wrap:,
+        adapter: Runtime::YieldAdapter,
+        block:,
+        macro_index:,
+        exec_context:,
+        id: Macro.id_for(handler_for_wrap, macro: :Wrap, macro_index: macro_index)
+      )
+
         block_activity, outputs = Macro.block_activity_for(nil, exec_context: exec_context, &block)
 
         wrap_circuit = Circuit::Builder.Pipeline(
@@ -63,8 +71,8 @@ module Trailblazer
       end
 
       module Helper
-        def Wrap(handler_for_wrap, id: Macro.id_for(handler_for_wrap, macro: :Wrap), &block)
-          return Macro::Wrap::Atom.new({handler_for_wrap: handler_for_wrap, block: block, id: id})
+        def Wrap(handler_for_wrap, **options, &block)
+          return Macro::Wrap::Atom.new({handler_for_wrap: handler_for_wrap, block: block, **options})
         end
       end
     end # Wrap

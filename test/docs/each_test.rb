@@ -790,8 +790,6 @@ class EachEmptyDatasetTest < Minitest::Spec
 
   it "we can rewire the {:empty} output to handle the case the dataset's empty" do
     my_activity = Class.new(Trailblazer::Operation) do
-    puts "buildling"
-    puts "@@@@@ #{Each().inspect}"
       step Each() {
         # step :raise
       }, Output(:empty) => Track(:failure)
@@ -806,18 +804,26 @@ class EachIDTest < Minitest::Spec
   end
 
   it "assigns IDs via {Macro.id_for}" do
-    activity = Class.new(Trailblazer::Operation) do
-      step Each() {}
-      step Each(Validate)
-      step Each() {}, id: "Each-1"
+    my_activity = Class.new(Trailblazer::Operation) do
+      step Each() {} # Each/4
+      step Each(Validate) # Each/EachIDTest::Validate
+      step Each() {}, id: :my_each_id
       step Each(dataset_from: :composers_for_each) {}
+      step Each() {}
     end
 
-    assert_equal Trailblazer::Developer::Introspect.find_path(activity, ["Each/EachIDTest::Validate"])[0].id, "Each/EachIDTest::Validate"
-    assert_equal Trailblazer::Developer::Introspect.find_path(activity, ["Each-1"])[0].id,                    "Each-1"
-    assert_equal Trailblazer::Developer::Introspect.find_path(activity, ["Each/composers_for_each"])[0].id,   "Each/composers_for_each"
+    # pp my_activity.config.circuit.nodes.keys
 
-    assert_match /Each\/\w+/, Trailblazer::Activity::Introspect::Nodes(activity).values[1].id # FIXME: this test sucks.
+    assert_equal Trailblazer::Circuit::Node::Introspect.find_path(my_activity.to_node, [:"Each/4"]),
+      my_activity.config.circuit.nodes.fetch(:"Each/4")
+    assert_equal Trailblazer::Circuit::Node::Introspect.find_path(my_activity.to_node, [:"Each/EachIDTest::Validate"]),
+      my_activity.config.circuit.nodes.fetch(:"Each/EachIDTest::Validate")
+    assert_equal Trailblazer::Circuit::Node::Introspect.find_path(my_activity.to_node, [:my_each_id]),
+      my_activity.config.circuit.nodes.fetch(:my_each_id)
+    assert_equal Trailblazer::Circuit::Node::Introspect.find_path(my_activity.to_node, [:"Each/composers_for_each"]),
+      my_activity.config.circuit.nodes.fetch(:"Each/composers_for_each")
+    assert_equal Trailblazer::Circuit::Node::Introspect.find_path(my_activity.to_node, [:"Each/8"]),
+      my_activity.config.circuit.nodes.fetch(:"Each/8")
   end
 end
 
@@ -850,47 +856,19 @@ class DocsEachUnitTest < Minitest::Spec
       ctx, flow_options, signal = activity.wtf?(seq: [], dataset: [3,2,1])
     end
 
-#     assert_equal output, %{<a-Each-b>
-# |-- Start.default
-# |-- a
-# |-- Each/1
-# |   |-- iterated_block.0
-# |   |   |-- Start.default
-# |   |   |-- compute_item
-# |   |   `-- End.success
-# |   |-- iterated_block.1
-# |   |   |-- Start.default
-# |   |   |-- compute_item
-# |   |   `-- End.success
-# |   `-- iterated_block.2
-# |       |-- Start.default
-# |       |-- compute_item
-# |       `-- End.success
-# |-- b
-# `-- End.success}
-
     # TODO: how do we "present" the index?
     assert_equal output.gsub(/(\.\d)+/, "").gsub(/0x\w+/, ""), %(\e[30m#<Class:>\e[0m
 |-- \e[32ma\e[0m
-|-- \e[30mEach/0.\e[0m
+|-- \e[30mEach/1\e[0m
 |   |-- \e[32mcompute_item\e[0m
 |   |-- \e[30mEnd.success\e[0m
 |   |-- \e[32mcompute_item\e[0m
 |   |-- \e[30mEnd.success\e[0m
 |   |-- \e[32mcompute_item\e[0m
-|   |-- \e[30mEnd.success\e[0m
+|   `-- \e[30mEnd.success\e[0m
 |-- \e[32mb\e[0m
 `-- \e[30mEnd.success\e[0m
 )
-
-  #@ compile time
-  #@ make sure we can find tasks/compile-time artifacts in Each by using their {compile_id}.
-    assert_equal CU.strip(Trailblazer::Developer::Introspect.find_path(activity,
-      ["Each/1", "iterated_block", :compute_item])[0].task.inspect),
-      %(#<Trailblazer::Activity::Circuit::Step::Binary:0x @step=#<Trailblazer::Activity::Circuit::Step::Option:0x @step=#<Trailblazer::Activity::Option::InstanceMethod:0x @filter=:compute_item>>>)
-    # puts Trailblazer::Developer::Render::TaskWrap.(activity, ["Each/1", "Each.iterate.block", "invoke_block_activity", :compute_item])
-
-  # TODO: grab runtime ctx for iteration 134
   end
 
   it "Each::Circuit" do

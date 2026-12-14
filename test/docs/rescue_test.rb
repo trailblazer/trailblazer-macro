@@ -294,7 +294,7 @@ Rescue(), fast_track: true {}
         step Rescue(id: "Rescue-2") {}
         # test identical configuration.
         step Rescue() {}
-        step Rescue(handler: Validate) {}
+        step Rescue(handler: Validate) {}, id: :rescue_2
       end
 
       # assert_equal Trailblazer::Developer::Introspect.find_path(activity, ["Each/EachIDTest::Validate"])[0].id, "Each/EachIDTest::Validate"

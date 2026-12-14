@@ -6,7 +6,15 @@ module Trailblazer
       DEFAULT_EXCEPTIONS = [StandardError].freeze
 
       class Atom < DSL::Atom
-        def build_node(exceptions:, handler:, id:, lib_interface:, exec_context:, **options)
+        def build_node(
+          exceptions:,
+          handler:,
+          lib_interface:,
+          exec_context:,
+          macro_index:,
+          id: Macro.id_for(handler, macro: :Rescue, macro_index: macro_index),
+          **options # TODO: remove?
+        )
           node_for_rescue_handler =
             if lib_interface
               # Circuit::Node[handler, Circuit::Task::Adapter::LibInterface]
@@ -23,7 +31,7 @@ module Trailblazer
 
           exceptions = DEFAULT_EXCEPTIONS unless exceptions.any?
 
-          wrap_options = Wrap.build_node(handler_for_wrap: Runtime.new(exceptions), id: id, exec_context: exec_context, **options)
+          wrap_options = Wrap.build_node(handler_for_wrap: Runtime.new(exceptions), id: id, exec_context: exec_context, macro_index: nil, **options)
 
           node = wrap_options[:node_for_call_task]
           circuit = node.task
@@ -80,10 +88,10 @@ module Trailblazer
         end
       end
       module Helper
-        def Rescue(*exceptions, handler: NoopHandler, lib_interface: false, id: Macro.id_for(nil, macro: :Rescue), &block)
+        def Rescue(*exceptions, handler: NoopHandler, lib_interface: false, **options, &block)
           lib_interface = true if handler == NoopHandler
 
-          return Atom.new({exceptions: exceptions, handler: handler, id: id, block: block, lib_interface: lib_interface})
+          return Atom.new({exceptions: exceptions, handler: handler, block: block, lib_interface: lib_interface, **options})
         end
       end
 

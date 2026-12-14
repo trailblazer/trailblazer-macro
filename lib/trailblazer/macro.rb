@@ -58,26 +58,30 @@ module Trailblazer
       return block_activity, block_activity.to_h[:outputs]
     end
 
-    module IdFor
+    module Id
       module_function
 
-      def call(user_proc, macro:, hint: nil, id: from_callable(user_proc, hint: hint))
+      def call(user_proc, macro:, id: nil, macro_index:, hint: nil)
+        return id if id
+
+        id = if hint
+          hint
+        else
+          id = hint_from_class(user_proc) || macro_index
+        end
+
         [macro, id].join("/").to_sym
       end
 
-      def from_callable(user_proc, hint: nil)
-        if user_proc.is_a?(Class)
-          user_proc.to_s
-        elsif user_proc.instance_of?(Method)
-          "method(:#{user_proc.name})"
-        else
-          hint || rand
-        end
+      def hint_from_class(user_proc)
+        return user_proc if user_proc.is_a?(Symbol)
+        return user_proc.name if user_proc.is_a?(Class) && user_proc.name
+        return
       end
     end
 
     def self.id_for(user_proc, **options)
-      IdFor.(user_proc, **options)
+      Id.(user_proc, **options)
     end
 
     ADDS_FOR_EVALUATE_MACRO = [
@@ -92,16 +96,11 @@ module Trailblazer
         Macro::Wrap::Helper => [:Wrap],
         Macro::Rescue::Helper => [:Rescue],
         Macro::Nested::Helper => [:Nested],
-        # TODO:
-  # def_delegators Trailblazer::Macro, :Model, :Nested, :Wrap, :Rescue, :Each
-  # Constants::Policy = Trailblazer::Macro::Policy
-  # Constants::Model  = Trailblazer::Macro::Model
       },
       constants: [
         Macro::Model::Constants,
         Macro::Policy::Constants,
       ],
-
       adds: [
         ADDS_FOR_EVALUATE_MACRO,
       ]

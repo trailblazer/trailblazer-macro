@@ -18,6 +18,12 @@ class AtomTest < Minitest::Spec
       step my_atom.new({mode: :active, bogus: true}), id: :bla, bogus: false
     end
 
-    assert_run my_activity, seq: [{exec_context: my_activity.config.builder.default_options[:step][:exec_context], mode: :active, bogus: true}], terminus: :success
+    assert_run my_activity, seq: [
+      {
+        exec_context: my_activity.config.builder.default_options[:step][:exec_context],
+        mode: :active,
+        bogus: true,
+        macro_index: 4,
+      }], terminus: :success
   end
 end
