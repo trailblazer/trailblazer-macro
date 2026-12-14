@@ -61,16 +61,18 @@ module Trailblazer
     module Id
       module_function
 
-      def call(user_proc, macro:, id: nil, macro_index:, hint: nil)
+      def call(user_proc, macro:, id: nil, macro_index:, hint: nil, separator: "/")
         return id if id
 
-        id = if hint
+        id = if hint == []
+          nil
+        elsif hint
           hint
         else
           id = hint_from_class(user_proc) || macro_index
         end
 
-        [macro, id].join("/").to_sym
+        [macro, id].compact.join(separator).to_sym
       end
 
       def hint_from_class(user_proc)
