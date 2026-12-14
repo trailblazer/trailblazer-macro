@@ -41,11 +41,9 @@ module Trailblazer
       end
 
       def ids_for(name: nil, separator: ".", **options)
-        segments = [:policy, name].compact
-
         id_for_node = Macro.id_for(nil, macro: :policy, macro_index: nil, hint: name, separator: separator)
 
-        ctx_key_for_result = ctx_key_for_result_for(**options) || [*segments, :result].join(separator).to_sym
+        ctx_key_for_result = ctx_key_for_result_for(**options) || [id_for_node, :result].join(separator).to_sym
 
         return id_for_node, ctx_key_for_result
       end

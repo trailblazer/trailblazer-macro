@@ -286,7 +286,7 @@ Rescue(), fast_track: true {}
     end
 
     it "assigns ID via {Macro.id_for}" do
-      activity = Class.new(Trailblazer::Operation) do
+      my_activity = Class.new(Trailblazer::Operation) do
         step Rescue() {}
         step Rescue(handler: Validate) {}
         step Rescue(handler: :instance_method) {}
@@ -297,17 +297,28 @@ Rescue(), fast_track: true {}
         step Rescue(handler: Validate) {}, id: :rescue_2
       end
 
-      # assert_equal Trailblazer::Developer::Introspect.find_path(activity, ["Each/EachIDTest::Validate"])[0].id, "Each/EachIDTest::Validate"
-      # assert_equal Trailblazer::Developer::Introspect.find_path(activity, ["Each-1"])[0].id,                    "Each-1"
-      # assert_equal Trailblazer::Developer::Introspect.find_path(activity, ["Each/composers_for_each"])[0].id,   "Each/composers_for_each"
+      pp my_activity.config.circuit.nodes.keys
 
-      assert_match (/Rescue\/\d+/), activity.to_h[:circuit].nodes.keys[0]
-      assert_match (/Rescue\/\d+/), activity.to_h[:circuit].nodes.keys[1]
-      assert_match (/Rescue\/\d+/), activity.to_h[:circuit].nodes.keys[2]
-      assert_equal "Rescue-1", activity.to_h[:circuit].nodes.keys[3]
-      assert_equal "Rescue-2", activity.to_h[:circuit].nodes.keys[4]
-      assert_match (/Rescue\/\d+/), activity.to_h[:circuit].nodes.keys[5]
-      assert_match (/Rescue\/\d+/), activity.to_h[:circuit].nodes.keys[6]
+      assert_equal Trailblazer::Circuit::Node::Introspect.find_path(my_activity.to_node, [:"Rescue/4"]),
+        my_activity.config.circuit.nodes.fetch(:"Rescue/4")
+
+      assert_equal Trailblazer::Circuit::Node::Introspect.find_path(my_activity.to_node, [:"Rescue/RescueTest::RescueIDTest::Validate"]),
+        my_activity.config.circuit.nodes.fetch(:"Rescue/RescueTest::RescueIDTest::Validate")
+
+      assert_equal Trailblazer::Circuit::Node::Introspect.find_path(my_activity.to_node, [:"Rescue/instance_method"]),
+        my_activity.config.circuit.nodes.fetch(:"Rescue/instance_method")
+
+      assert_equal Trailblazer::Circuit::Node::Introspect.find_path(my_activity.to_node, ["Rescue-1"]),
+        my_activity.config.circuit.nodes.fetch("Rescue-1")
+
+      assert_equal Trailblazer::Circuit::Node::Introspect.find_path(my_activity.to_node, ["Rescue-2"]),
+        my_activity.config.circuit.nodes.fetch("Rescue-2")
+
+      assert_equal Trailblazer::Circuit::Node::Introspect.find_path(my_activity.to_node, [:"Rescue/9"]),
+        my_activity.config.circuit.nodes.fetch(:"Rescue/9")
+
+      assert_equal Trailblazer::Circuit::Node::Introspect.find_path(my_activity.to_node, [:rescue_2]),
+        my_activity.config.circuit.nodes.fetch(:rescue_2)
     end
   end
 
