@@ -87,7 +87,7 @@ module Trailblazer
       options_for_each.merge!(Activity::Railway.Out() => [:collected_from_each])
     end
 
-        in_node, out_node = Each.input_and_output_nodes_for_iterated(item_and_index_filter, collect_value_node_builder, variable_mapping_options_for_iterated)
+        in_node, out_node = Each.input_and_output_nodes_for_iterated(item_and_index_filter, **collect_value_node_builder, **variable_mapping_options_for_iterated)
 
         each_node = Circuit.Builder(
           [:init, Runtime.method(:init)],
@@ -128,21 +128,13 @@ module Trailblazer
       end
 
       # Mimick the i/o DSL for the iterated activity, and return the in and out nodes.
-      def self.input_and_output_nodes_for_iterated(item_and_index_filter, collect_value_node_builder, variable_mapping_options_for_iterated)
-        # TODO: we're mimicking the dsl gem here in order to get i/o. very error-prone and leaky. and (too?) much knowledge about öy.
-        lib_ctx, _ = Activity::VariableMapping::DSL::Normalizer.disect_input_and_output({}, {}, nil,
+      def self.input_and_output_nodes_for_iterated(item_and_index_filter, **options)
+        return Activity::VariableMapping.nodes(
+          exec_context: self,
           item_and_index_filter => nil, # acts like Inject().
           Activity::VariableMapping::DSL.Out() => [],
-          **collect_value_node_builder,
-          **variable_mapping_options_for_iterated
+          **options
         )
-
-        lib_ctx, _ = Activity::VariableMapping::DSL::Normalizer.convert_dsl_to_nodes({}, {}, nil,
-          exec_context: self,
-          **lib_ctx
-        )
-
-        return lib_ctx[:node_for_input], lib_ctx[:node_for_output]
       end
 
       Item_and_index_filterBuilder = Class.new(Activity::VariableMapping::DSL::Inject) do
