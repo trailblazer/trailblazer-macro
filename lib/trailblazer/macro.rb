@@ -2,6 +2,7 @@ require "trailblazer/activity/dsl"
 require "trailblazer/activity/variable_mapping"
 
 require "trailblazer/macro/dsl"
+require "trailblazer/macro/id"
 require "trailblazer/macro/model"
 require "trailblazer/macro/model/find"
 require "trailblazer/macro/policy"
@@ -18,6 +19,7 @@ module Trailblazer
         # Run {user_proc} with "step interface" and assign its return value to ctx[@variable_name].
         # @private
         # This is experimental.
+    # DISCUSS: couldn't we use i/o logic here, instead?
     class AssignVariable < Struct.new(:variable_name, keyword_init: true)
         # name of the ctx variable we want to assign the return_value of {user_proc} to.
       def call(lib_ctx, flow_options, value, target_ctx:, **)
@@ -56,30 +58,6 @@ module Trailblazer
       # pp block_activity
 
       return block_activity, block_activity.to_h[:outputs]
-    end
-
-    module Id
-      module_function
-
-      def call(user_proc, macro:, id: nil, macro_index:, hint: nil, separator: "/")
-        return id if id
-
-        id = if hint == []
-          nil
-        elsif hint
-          hint
-        else
-          id = hint_from_class(user_proc) || macro_index
-        end
-
-        [macro, id].compact.join(separator).to_sym
-      end
-
-      def hint_from_class(user_proc)
-        return user_proc if user_proc.is_a?(Symbol)
-        return user_proc.name if user_proc.is_a?(Class) && user_proc.name
-        return
-      end
     end
 
     def self.id_for(user_proc, **options)
