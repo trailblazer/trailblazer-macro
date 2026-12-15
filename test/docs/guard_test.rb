@@ -176,7 +176,7 @@ class DocsGuardPositionTest < Minitest::Spec
   #:before
   class Create < Trailblazer::Operation
     step :model!
-    step Policy::Guard(:authorize! ),
+    step Policy::Guard(:authorize!),
       before: :model!
   end
   #:before end
@@ -189,5 +189,16 @@ class DocsGuardPositionTest < Minitest::Spec
        # 1 ==================>policy.default.eval
        # 2 ===============================>model!
     #:before-pipe end
+  end
+end
+
+class GuardIntrospectTest < Minitest::Spec
+  it "what" do
+    my_activity = Class.new(Trailblazer::Operation) do
+      step Trailblazer::Operation::Policy::Guard(:my_guard)
+    end
+
+    assert_equal Trailblazer::Circuit::Node::Introspect.find_path(my_activity.to_node, [:policy]),
+      my_activity.config.circuit.nodes[:policy]
   end
 end
