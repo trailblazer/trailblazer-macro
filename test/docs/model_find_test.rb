@@ -503,7 +503,7 @@ class DocsModelAccessorTest < Minitest::Spec
   end
 
   #:show
-  module Song::Activity
+  module Song::Operation
     class Update < Trailblazer::Operation
       step Model::Find(Song, :[])
       step :validate
@@ -518,7 +518,7 @@ class DocsModelAccessorTest < Minitest::Spec
   #~ctx_to_result
   it do
     #:show-ok
-    ctx = Song::Activity::Update.wtf?({params: {id: 1}, seq: []})
+    ctx = Song::Operation::Update.wtf?({params: {id: 1}, seq: []})
     ctx[:model] #=> #<struct Song id=1, title="Roxanne">
     #:show-ok end
 

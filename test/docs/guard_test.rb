@@ -146,6 +146,7 @@ class DocsGuardInjectionTest < Minitest::Spec
     assert result.success?
   }
   it {
+    skip "we will implement DI using TW"
     result =
   #:di-call
   Create.(

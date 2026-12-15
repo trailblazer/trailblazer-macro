@@ -50,11 +50,42 @@ class WrapSimpleHandlerTest < Minitest::Spec
   end
 end
 
-class WrapWithInstanceMethodHandler < Minitest::Spec
-  it "" do
-    raise "test me, see Rescue"
-  end
-end
+# This would imply a lot (actually, two lines haha) of repeated LibInterface::InstanceMethod code
+# in our very own YieldAdapter::InstanceMethod adapter. I currently think we simply don't need the
+# following feature.
+# class WrapWithInstanceMethodHandler < Minitest::Spec
+#   class Song
+#   end
+
+#   module Song::Activity
+#     class Upload < Trailblazer::Activity::FastTrack
+#       step :model
+#       step Wrap(:my_transaction) {
+#         step :update   # this changes the database.
+#         step :transfer # this might even break!
+#       }
+#       step :notify
+#       left :log_error
+
+#       def my_transaction(ctx, flow_options, signal, **circuit_options, &block)
+#         ctx, flow_options, signal = yield(ctx, flow_options, signal, **circuit_options)
+
+#         return ctx, flow_options, signal
+#       end
+#       #~meths
+#       include T.def_steps(:model, :update, :transfer, :notify, :log_error)
+#       #~meths end
+#     end
+#   end
+
+#   it do
+#   #@ happy days
+#     assert_run Song::Activity::Upload, seq: [:model, :update, :transfer, :notify], terminus: :success
+#   #@ transfer returns false
+#     assert_run Song::Activity::Upload, target_ctx: {transfer: false, seq: []}, seq: [:model, :update, :transfer, :log_error],
+#       terminus: :failure
+#   end
+# end
 
 class WrapSimpleHandlerRoutesCustomTerminusTest < Minitest::Spec
   MyTransaction = WrapSimpleHandlerTest::MyTransaction

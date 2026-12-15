@@ -21,6 +21,7 @@ module Trailblazer
 
         wrap_circuit = Circuit::Builder.Pipeline(
           [:block_activity, node: Runtime::Node::BlockForYield[block_activity, Circuit::Processor]], # {:block_for_yield} is now in lib_ctx.
+          # [:invoke_handler, Activity::Step.build(handler, binary: true, exec_context: exec_context)
           [:invoke_handler, handler_for_wrap, adapter], # this is where the user's code yields, and we run the {block_activity}.
           [:translate_signal, Runtime.method(:translate_signal), merge_to_lib_ctx: {outputs: outputs}],
         )
@@ -57,6 +58,8 @@ module Trailblazer
 
             task.(lib_ctx, flow_options, signal, **circuit_options, &block)
           end
+          # DISCUSS: in order to allow :instance_method as a wrap handler, we'd need to introduce another
+          #          Adapter that repeats almost everything of the current LibInterface::InstanceMethod implementation.
         end
 
         class Node
