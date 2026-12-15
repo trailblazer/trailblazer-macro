@@ -53,7 +53,7 @@ class DocsPunditProcTest < Minitest::Spec
 
     assert_equal result[:"policy.result"].success?, true
     assert_equal result[:"policy.result"].policy, MyPolicy.new(Module, Song.new)
-    assert_equal result[:"policy.result"].context, Trailblazer::Macro::Policy::Pundit::Context.new(policy_class: MyPolicy, action: :create?)
+    assert_equal result[:"policy.result"].context, Trailblazer::Macro::Policy::Pundit::Context.new(MyPolicy, :create?)
   end
 
   #---
