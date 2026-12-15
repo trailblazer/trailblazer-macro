@@ -17,6 +17,7 @@ Default IDs are always symbols.
 yield in Wrap needs explicit arguments
 Nested decider now sees same ctx as the nested OP.
 
+## TODO: DI
 
 
 # 2.2.0
