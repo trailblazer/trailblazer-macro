@@ -11,6 +11,8 @@ module Trailblazer
         end
       end
 
+      # DISCUSS: should we allow disabling :index? would be faster.
+
       module Runtime
         module_function
 
@@ -143,16 +145,18 @@ module Trailblazer
           index_provider_filter = ->(lib_ctx, flow_options, _, index:, **) { return lib_ctx, flow_options, index }
           value_provider_filter = ->(lib_ctx, flow_options, _, value:, **) { return lib_ctx, flow_options, value }
 
-          index_node = Activity::VariableMapping::Runtime::Filter::Wrapped.build_node(
+          index_node = Activity::VariableMapping::Runtime::Filter.build(
             args_for_step_build: [index_provider_filter, adapters: Trailblazer::Activity::Step::ADAPTERS_FOR_LIB],
             id: :add_index,
-            write_name: :index
+            write_name: :index,
+            wrap: true
           )
 
-          item_node = Activity::VariableMapping::Runtime::Filter::Wrapped.build_node(
+          item_node = Activity::VariableMapping::Runtime::Filter.build(
             args_for_step_build: [value_provider_filter, adapters: Trailblazer::Activity::Step::ADAPTERS_FOR_LIB],
             id: :add_item,
-            write_name: @item_key
+            write_name: @item_key,
+            wrap: true
           )
 
           return [

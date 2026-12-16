@@ -515,10 +515,11 @@ class EachCtxInOutTest < Minitest::Spec
         # DISCUSS: this is how we currently inject our own filters with lib interface.
         Class.new(Trailblazer::Activity::VariableMapping::DSL::Inject) do
           def call(*)
-            index_node = Trailblazer::Activity::VariableMapping::Runtime::Filter::Wrapped.build_node(
+            index_node = Trailblazer::Activity::VariableMapping::Runtime::Filter.build(
               provider_node: Trailblazer::Circuit::Node[->(lib_ctx, flow_options, _, index:, **) { return lib_ctx, flow_options, index }, Trailblazer::Circuit::Task::Adapter::LibInterface],
               id: :_add_composer_index,
-              write_name: :composer_index
+              write_name: :composer_index,
+              wrap: true
             )
 
             [[:bla, node: index_node]]

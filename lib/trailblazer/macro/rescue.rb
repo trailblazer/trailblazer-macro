@@ -58,10 +58,11 @@ module Trailblazer
               # A filter with circuit interface.
               provider_filter = ->(lib_ctx, flow_options, _, exception:, **) { return lib_ctx, flow_options, exception }
 
-              inject_node = Activity::VariableMapping::Runtime::Filter::Wrapped.build_node(
+              inject_node = Activity::VariableMapping::Runtime::Filter.build(
                 provider_node: Circuit::Node[provider_filter, Circuit::Task::Adapter::LibInterface],
                 id: :inject_exception,
-                write_name: :exception
+                write_name: :exception,
+                wrap: true
               )
 
               return [
