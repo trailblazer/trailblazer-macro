@@ -58,7 +58,6 @@ module Trailblazer
               # A filter with circuit interface.
               inject_node = Activity::VariableMapping::Runtime::Filter.build(
                 args_for_step_build: [Runtime.method(:exception_to_value), adapters: Activity::Step::ADAPTERS_FOR_LIB],
-                id: :inject_exception,
                 write_name: :exception,
                 wrap: true
               )

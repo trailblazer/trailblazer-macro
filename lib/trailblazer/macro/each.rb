@@ -147,14 +147,12 @@ module Trailblazer
 
           index_node = Activity::VariableMapping::Runtime::Filter.build(
             args_for_step_build: [index_provider_filter, adapters: Trailblazer::Activity::Step::ADAPTERS_FOR_LIB],
-            id: :add_index,
             write_name: :index,
             wrap: true
           )
 
           item_node = Activity::VariableMapping::Runtime::Filter.build(
             args_for_step_build: [value_provider_filter, adapters: Trailblazer::Activity::Step::ADAPTERS_FOR_LIB],
-            id: :add_item,
             write_name: @item_key,
             wrap: true
           )
