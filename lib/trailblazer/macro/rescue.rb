@@ -52,14 +52,14 @@ module Trailblazer
         end
 
         # FIXME: better API in vm.
-        def input_and_output_nodes_for_rescue_handler()
+        def input_and_output_nodes_for_rescue_handler(provider: Runtime.method(:exception_to_value))
           custom_inject = Class.new(Activity::VariableMapping::DSL::Inject) do
+            def initialize(provider) = @provider = provider
+
             def call(*) # This is called in {VM::Input.convert_tuples_to_node}.
               # A filter with circuit interface.
-              provider_filter = ->(lib_ctx, flow_options, _, exception:, **) { return lib_ctx, flow_options, exception }
-
               inject_node = Activity::VariableMapping::Runtime::Filter.build(
-                provider_node: Circuit::Node[provider_filter, Circuit::Task::Adapter::LibInterface],
+                args_for_step_build: [@provider, adapters: Activity::Step::ADAPTERS_FOR_LIB],
                 id: :inject_exception,
                 write_name: :exception,
                 wrap: true
@@ -69,11 +69,12 @@ module Trailblazer
                 ["rescue.inject.exception", node: inject_node],
               ]
             end
-          end.new
+          end.new(provider)
 
           return Activity::VariableMapping.nodes(custom_inject => nil, exec_context: self)
         end
       end
+
       module Helper
         def Rescue(*exceptions, handler: NoopHandler, lib_interface: false, **options, &block)
           lib_interface = true if handler == NoopHandler
@@ -92,6 +93,11 @@ module Trailblazer
             # puts "exception"
             return lib_ctx.merge(exception: exception), flow_options, Rescued
           end
+        end
+
+        # Called in the In pipe before the Rescue handler.
+        def self.exception_to_value(lib_ctx, flow_options, _, exception:, **)
+          return lib_ctx, flow_options, exception
         end
       end
     end # Rescue
