@@ -510,28 +510,17 @@ class EachCtxInOutTest < Minitest::Spec
 
       step :model
       step Each(dataset_from: :composers_for_each,
-        # Inject(always: true) => {
-        # Inject(:composer_index) => ->(ctx, index:, **) { index },
-        # DISCUSS: this is how we currently inject our own filters with lib interface.
-        Class.new(Trailblazer::Activity::VariableMapping::DSL::Inject) do
-          def call(*)
-            index_node = Trailblazer::Activity::VariableMapping::Runtime::Filter.build(
-              provider_node: Trailblazer::Circuit::Node[->(lib_ctx, flow_options, _, index:, **) { return lib_ctx, flow_options, index }, Trailblazer::Circuit::Task::Adapter::LibInterface],
-              id: :_add_composer_index,
-              write_name: :composer_index,
-              wrap: true
-            )
-
-            [[:bla, node: index_node]]
-          end
-        end.new => nil,
+        Trailblazer::Activity::VariableMapping::DSL::In(
+          tuple_class: Trailblazer::Activity::VariableMapping::DSL::Inject,
+          args_for_step_build: [
+            ->(lib_ctx, flow_options, _, index:, **) { return lib_ctx, flow_options, index },
+            adapters: Trailblazer::Activity::Step::ADAPTERS_FOR_LIB
+          ],
+          write_name: :composer_index,
+          wrap: true
+        ) => :bla,
         # all filters called before/after each iteration!
         Out() => ->(ctx, index:, variable:, **) { {:"composer-#{index}-value" => variable} }
-
-
-
-
-
       ) {
         step :notify_composers
         step :write_to_ctx

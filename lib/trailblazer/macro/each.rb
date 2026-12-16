@@ -71,8 +71,6 @@ module Trailblazer
 
         iterated_node = Circuit::Builder.Node(block_activity, Circuit::Processor)
 
-        item_and_index_filter = Item_and_index_filterBuilder.new(item_key: item_key)
-
         # the top level Each node.
         options_for_each = {
           # With this tuple, we're creating another output to handle a potentially empty dataset.
@@ -91,11 +89,13 @@ module Trailblazer
 
         in_node, out_node = Activity::VariableMapping.nodes(
           exec_context: self,
-          item_and_index_filter => nil, # acts like Inject().
           Activity::VariableMapping::DSL.Out() => [],
           **collect_value_node_builder,
+          **inject_options_for_item_and_index(item_key), # acts like Inject().
           **variable_mapping_options_for_iterated
         )
+
+        Trailblazer::Developer.puts(in_node.task)
 
         each_node = Circuit.Builder(
           [:init, Runtime.method(:init)],
@@ -135,33 +135,23 @@ module Trailblazer
         }
       end
 
-      Item_and_index_filterBuilder = Class.new(Activity::VariableMapping::DSL::Inject) do
-        def initialize(item_key:)
-          @item_key = item_key
-        end
+      INDEX_PROVIDER = ->(lib_ctx, flow_options, _, index:, **) { return lib_ctx, flow_options, index }
+      ITEM_PROVIDER = ->(lib_ctx, flow_options, _, value:, **) { return lib_ctx, flow_options, value }
 
-        def call(*) # This is called in {VM::Input.convert_tuples_to_node}.
-          # A filter with circuit interface.
-          index_provider_filter = ->(lib_ctx, flow_options, _, index:, **) { return lib_ctx, flow_options, index }
-          value_provider_filter = ->(lib_ctx, flow_options, _, value:, **) { return lib_ctx, flow_options, value }
-
-          index_node = Activity::VariableMapping::Runtime::Filter.build(
-            args_for_step_build: [index_provider_filter, adapters: Trailblazer::Activity::Step::ADAPTERS_FOR_LIB],
-            write_name: :index,
+      def self.inject_options_for_item_and_index(item_key)
+        [
+          [INDEX_PROVIDER, :index],
+          [ITEM_PROVIDER, item_key]
+        ].collect do |provider, name|
+          filter = Trailblazer::Activity::VariableMapping::DSL.In(
+            tuple_class: Trailblazer::Activity::VariableMapping::DSL::Inject,
+            args_for_step_build: [provider, adapters: Trailblazer::Activity::Step::ADAPTERS_FOR_LIB],
+            write_name: name,
             wrap: true
           )
 
-          item_node = Activity::VariableMapping::Runtime::Filter.build(
-            args_for_step_build: [value_provider_filter, adapters: Trailblazer::Activity::Step::ADAPTERS_FOR_LIB],
-            write_name: @item_key,
-            wrap: true
-          )
-
-          return [
-            [:"each.in.index", node: index_node],
-            [:"each.in.item", node: item_node]
-          ]
-        end
+          [filter, name]
+        end.to_h
       end
     end
   end
