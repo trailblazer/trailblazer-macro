@@ -71,21 +71,7 @@ module Trailblazer
             end
           end.new
 
-
-          # TODO: we're mimicking the dsl gem here in order to get i/o. very error-prone and leaky. and (too?) much knowledge about öy.
-          lib_ctx, _ = Activity::VariableMapping::DSL::Normalizer.disect_input_and_output({}, {}, nil,
-            custom_inject => nil, # acts like Inject().
-            # Activity::VariableMapping::DSL.Out() => [],
-            # **collect_value_node_builder,
-            # **variable_mapping_options_for_iterated
-          )
-
-          lib_ctx, _ = Activity::VariableMapping::DSL::Normalizer.convert_dsl_to_nodes({}, {}, nil,
-            exec_context: self,
-            **lib_ctx
-          )
-
-          return lib_ctx[:node_for_input], lib_ctx[:node_for_output]
+          return Activity::VariableMapping.nodes(custom_inject => nil, exec_context: self)
         end
       end
       module Helper
