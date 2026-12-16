@@ -52,14 +52,12 @@ module Trailblazer
         end
 
         # FIXME: better API in vm.
-        def input_and_output_nodes_for_rescue_handler(provider: Runtime.method(:exception_to_value))
+        def input_and_output_nodes_for_rescue_handler
           custom_inject = Class.new(Activity::VariableMapping::DSL::Inject) do
-            def initialize(provider) = @provider = provider
-
             def call(*) # This is called in {VM::Input.convert_tuples_to_node}.
               # A filter with circuit interface.
               inject_node = Activity::VariableMapping::Runtime::Filter.build(
-                args_for_step_build: [@provider, adapters: Activity::Step::ADAPTERS_FOR_LIB],
+                args_for_step_build: [Runtime.method(:exception_to_value), adapters: Activity::Step::ADAPTERS_FOR_LIB],
                 id: :inject_exception,
                 write_name: :exception,
                 wrap: true
@@ -69,7 +67,7 @@ module Trailblazer
                 ["rescue.inject.exception", node: inject_node],
               ]
             end
-          end.new(provider)
+          end.new
 
           return Activity::VariableMapping.nodes(custom_inject => nil, exec_context: self)
         end
