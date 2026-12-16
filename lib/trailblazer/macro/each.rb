@@ -87,7 +87,13 @@ module Trailblazer
       options_for_each.merge!(Activity::Railway.Out() => [:collected_from_each])
     end
 
-        in_node, out_node = Each.input_and_output_nodes_for_iterated(item_and_index_filter, **collect_value_node_builder, **variable_mapping_options_for_iterated)
+        in_node, out_node = Activity::VariableMapping.nodes(
+          exec_context: self,
+          item_and_index_filter => nil, # acts like Inject().
+          Activity::VariableMapping::DSL.Out() => [],
+          **collect_value_node_builder,
+          **variable_mapping_options_for_iterated
+        )
 
         each_node = Circuit.Builder(
           [:init, Runtime.method(:init)],
@@ -127,16 +133,6 @@ module Trailblazer
         }
       end
 
-      # Mimick the i/o DSL for the iterated activity, and return the in and out nodes.
-      def self.input_and_output_nodes_for_iterated(item_and_index_filter, **options)
-        return Activity::VariableMapping.nodes(
-          exec_context: self,
-          item_and_index_filter => nil, # acts like Inject().
-          Activity::VariableMapping::DSL.Out() => [],
-          **options
-        )
-      end
-
       Item_and_index_filterBuilder = Class.new(Activity::VariableMapping::DSL::Inject) do
         def initialize(item_key:)
           @item_key = item_key
@@ -148,20 +144,20 @@ module Trailblazer
           value_provider_filter = ->(lib_ctx, flow_options, _, value:, **) { return lib_ctx, flow_options, value }
 
           index_node = Activity::VariableMapping::Runtime::Filter::Wrapped.build_node(
-            provider_node: Circuit::Node[index_provider_filter, Circuit::Task::Adapter::LibInterface],
+            args_for_step_build: [index_provider_filter, adapters: Trailblazer::Activity::Step::ADAPTERS_FOR_LIB],
             id: :add_index,
             write_name: :index
           )
 
           item_node = Activity::VariableMapping::Runtime::Filter::Wrapped.build_node(
-            provider_node: Circuit::Node[value_provider_filter, Circuit::Task::Adapter::LibInterface],
+            args_for_step_build: [value_provider_filter, adapters: Trailblazer::Activity::Step::ADAPTERS_FOR_LIB],
             id: :add_item,
             write_name: @item_key
           )
 
           return [
-            ["each.in.index", node: index_node],
-            ["each.in.item", node: item_node]
+            [:"each.in.index", node: index_node],
+            [:"each.in.item", node: item_node]
           ]
         end
       end
