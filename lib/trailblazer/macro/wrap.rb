@@ -19,21 +19,38 @@ module Trailblazer
 
         block_activity, outputs = Macro.block_activity_for(nil, exec_context: exec_context, &block)
 
+        node_for_yield = Runtime::Node::BlockForYield.new(**block_activity.to_node.to_h)
+
         wrap_circuit = Circuit::Builder.Pipeline(
-          [:block_activity, node: Runtime::Node::BlockForYield[block_activity, Circuit::Processor]], # {:block_for_yield} is now in lib_ctx.
+          [:block_activity, node: node_for_yield], # {:block_for_yield} is now in lib_ctx.
           # [:invoke_handler, Activity::Step.build(handler, binary: true, exec_context: exec_context)
           [:invoke_handler, handler_for_wrap, adapter], # this is where the user's code yields, and we run the {block_activity}.
           [:translate_signal, Runtime.method(:translate_signal), merge_to_lib_ctx: {outputs: outputs}],
         )
 
+        node = Circuit::Node::Scoped[
+          wrap_circuit,
+          Circuit::Processor,
+          copy_to_outer_ctx: [:target_ctx], # TODO: can we make a Activity::Scoped node, that does this automatically?
+          options: {
+            patch_plan: PATCH_PLAN
+          }
+        ] # TODO: test we do not leak anything.
+
         options_for_node = {
           outputs: outputs,
-          id: id,                                                                                        # FIXME: can we make a Activity::Scoped node, that does this automatically?
-          node_for_call_task: Circuit::Node::Scoped[wrap_circuit, Circuit::Processor, copy_to_outer_ctx: [:target_ctx]], # TODO: test we do not leak anything.
+          id: id,
+          node_for_call_task: node,
         }
 
         return options_for_node
       end
+
+      PATCH_PLAN = ->(hop) {
+        return [Circuit::Node::Patch::Option[:block_activity, Circuit::Node::Patch::Strategy]],
+        [:block_activity],
+        Array(hop) # FIXME: always make it array, fix that in DSL:::Patch.
+      }
 
       module Runtime
         # Step in taskWrap after the {Wrap} node.
