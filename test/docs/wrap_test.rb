@@ -712,7 +712,7 @@ class WrapUnitTest < Minitest::Spec
 
   it "allows DSL:::Patch (conformance) without having to know internal details about the circuit structure.
 here, we test one level, replacing the entire nested Validation OP" do
-    mock_validation = ->(ctx, seq:, **) { ctx[:seq] = seq + [:mock_validation] }
+    mock_validation = T.def_steps(:mock_validation).method(:mock_validation)
 
     my_patched_activity = Trailblazer::Activity::DSL::Feature::Patch.(
       my_activity,
@@ -731,7 +731,7 @@ here, we test one level, replacing the entire nested Validation OP" do
   it "allows DSL:::Patch (conformance) and allows to dive deep into the nested OP
 this also tests that the Wrap::NodeForYield actually keeps its own :patch_plan" do
     # pp Trailblazer::Circuit::Node::Introspect.find_path(my_activity.to_node, [:"Wrap/WrapUnitTest::HandleUnsafeProcess", :"task_wrap.call_task", :block_activity])
-    mock_validation = ->(ctx, seq:, **) { ctx[:seq] = seq + [:mock_validation] }
+    mock_validation = T.def_steps(:mock_validation).method(:mock_validation)
 
     # Patch Wrap/Subprocess/step, put step after {validate}
     patched_activity = Trailblazer::Activity::DSL::Feature::Patch.(
