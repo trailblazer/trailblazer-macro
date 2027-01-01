@@ -659,17 +659,20 @@ class EachPureTest < Minitest::Spec
 end
 
 #~ignore
-class EachComplianceTest < Minitest::Spec
+class EachConformanceTest < Minitest::Spec
   Song = EachPureTest::Song
 
-  it "is compatible with Patch" do
-    patch = Trailblazer::Circuit::Node::Patch
-
-    my_cover = Class.new(Song::Activity::Cover) do
+  # this is a pure unit test.
+  let(:my_cover) do
+    Class.new(Song::Activity::Cover) do
       step Each(dataset_from: :composers_for_each, collect: true, Out() => [:seq]) {
         step :notify_composers
       }, replace: :"Each/composers_for_each", Out() => [:seq]
     end
+  end
+
+  it "is compatible with Circuit:::Patch" do
+    patch = Trailblazer::Circuit::Node::Patch
 
     EachPureTest::Mailer.send_options = []
 
@@ -712,6 +715,34 @@ class EachComplianceTest < Minitest::Spec
   #@ Patched class runs
   # Trailblazer::Developer.wtf?(cover_patched, [params: {id: 1}, seq: []])
     assert_run cover_patched, target_ctx: {params: {id: 1}, seq: []},
+      expected_ctx_variables: {
+          model: Song.find_by(id: 1),
+        },
+      seq: [:log_email, :log_email, :rearrange],
+      terminus: :success
+  end
+
+  it "is compatible with DSL:::Patch and hides internals" do
+    EachPureTest::Mailer.send_options = []
+
+    my_patched_node = Trailblazer::Activity::DSL::Feature::Patch.(
+      my_cover,
+      [:"Each/composers_for_each"]
+    ) { step T.def_steps(:log_email).method(:log_email) }
+
+    # DISCUSS: this is not gonna work, because the user_logic block_activity is not recomputed via subclassing, and hence
+    #          the exec_context is not reset, it's still pointing to the original {Cover}.
+    # cover_patched.include(T.def_steps(:log_email, :notify_composers))
+
+    # Original class isn't changed.
+    assert_run Song::Activity::Cover, target_ctx: {params: {id: 1}, seq: []},
+      expected_ctx_variables: {
+          model: Song.find_by(id: 1),
+        },
+      seq: [:rearrange],
+      terminus: :success
+
+    assert_run my_patched_node, target_ctx: {params: {id: 1}, seq: []},
       expected_ctx_variables: {
           model: Song.find_by(id: 1),
         },

@@ -11,6 +11,12 @@ module Trailblazer
         end
       end
 
+      PATCH_PLAN = ->(hop) {
+        return [Circuit::Node::Patch::Option[:user_logic, Circuit::Node::Patch::Strategy]],
+        [:user_logic],
+        Array(hop) # FIXME: always make it array, fix that in DSL:::Patch.
+      }
+
       # DISCUSS: should we allow disabling :index? would be faster.
 
       module Runtime
@@ -107,7 +113,8 @@ module Trailblazer
           [:user_logic, node: iterated_node],
           [:output_for_iteration, node: out_node, connections: Circuit::Resolver::Conditional.new(failing_termini_signals, nil, :fetch_value_from_dataset)], # DISCUSS: vmin/user_logic/vm_out could be separate, nested activity.
 
-          copy_from_outer_ctx: [:target_ctx], copy_to_outer_ctx: [:target_ctx], scoped: true
+          copy_from_outer_ctx: [:target_ctx], copy_to_outer_ctx: [:target_ctx], scoped: true,
+          options: {patch_plan: PATCH_PLAN}
         )
 
         # TODO: explicit test that :value and :enumerator etc don't leak to the outside.
