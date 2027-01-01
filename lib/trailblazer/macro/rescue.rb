@@ -33,8 +33,8 @@ module Trailblazer
 
           wrap_options = Wrap.build_node(handler_for_wrap: Runtime.new(exceptions), id: id, exec_context: exec_context, macro_index: nil, **options)
 
-          node = wrap_options[:node_for_call_task]
-          circuit = node.task
+          wrap_node = wrap_options[:node_for_call_task]
+          circuit = wrap_node.task
 
           new_resolver_for_invoke_handler = Circuit::Resolver::Conditional.new([Runtime::Rescued], :handle_rescue, :translate_signal)
 
@@ -47,11 +47,11 @@ module Trailblazer
           ) # DISCUSS: patch? grabbing the original invoke_handler node is a contract breach.
 
           return wrap_options.merge(
-            node_for_call_task: node.class[circuit, node.adapter, copy_to_outer_ctx: node.copy_to_outer_ctx] # FIXME: better way to "clonstumize" node
+            node_for_call_task: wrap_node.merge(task: circuit)
           )
         end
 
-        # FIXME: better API in vm.
+        # DISCUSS: better API in vm.
         def input_and_output_nodes_for_rescue_handler
           custom_inject = Trailblazer::Activity::VariableMapping::DSL.In(
             tuple_class: Trailblazer::Activity::VariableMapping::DSL::Inject,

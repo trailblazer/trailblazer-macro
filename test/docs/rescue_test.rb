@@ -322,10 +322,10 @@ Rescue(), fast_track: true {}
     end
   end
 
-  class ComplianceTest < Minitest::Spec
-    it "tracing" do
-      activity = Class.new(Trailblazer::Operation) do
-        step Rescue(id: "Rescue/1") {
+  class ConformanceTest < Minitest::Spec
+    let(:my_activity) do
+      Class.new(Trailblazer::Operation) do
+        step Rescue(id: :"Rescue/1") {
           step :validate
         }
 
@@ -335,12 +335,13 @@ Rescue(), fast_track: true {}
           validate
         end
       end
+    end
 
+    it "trace" do
       ctx = {validate: false}
 
-
       output, _ = capture_io do
-        activity.wtf?(ctx)
+        my_activity.wtf?(ctx)
       end
 
       assert_equal Trailblazer::Core::Utils.strip(output),
@@ -349,6 +350,25 @@ Rescue(), fast_track: true {}
 |   `-- \e[37mvalidate\e[0m
 `-- \e[30mEnd.failure\e[0m
 )
+    end
+
+    it "patch" do
+      my_activity = self.my_activity
+
+      my_step = T.def_steps(:a).method(:a)
+
+      my_patched_activity = Trailblazer::Activity::DSL::Feature::Patch.(
+        my_activity,
+        [:"Rescue/1"]
+      ) { step my_step, before: :validate }
+
+      # puts Trailblazer::Developer.puts(my_patched_activity.task, task_wrap: true)
+
+      assert_run my_activity, seq: [:validate], terminus: :success, target_ctx: {seq: [], validate: true}
+      assert_run my_activity, seq: [:validate], terminus: :failure, target_ctx: {seq: [], validate: false}
+
+      assert_run my_patched_activity, seq: [:a, :validate], terminus: :success, target_ctx: {seq: [], validate: true}
+      assert_run my_patched_activity, seq: [:a, :validate], terminus: :failure, target_ctx: {seq: [], validate: false}
     end
   end
 end
